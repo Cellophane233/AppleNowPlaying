@@ -4578,6 +4578,7 @@ window.AppleNowPlayingExtView = class {
     translate: '<defs><mask id="apple-now-playing-icon-translate-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="white" stroke="none"/><text x="16" y="17.4" text-anchor="middle" font-family="Microsoft YaHei, sans-serif" font-size="10" font-weight="700" fill="black" stroke="none">文</text></mask></defs><path d="M13.5 4H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h1v3l3-3h4.5a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Z"/><text x="8.8" y="12.3" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="9" font-weight="700" fill="currentColor" stroke="none">A</text><path d="M12 8h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-1v3l-3-3h-4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z" fill="currentColor" stroke="none" mask="url(#apple-now-playing-icon-translate-cut)"/>',
     karaoke: '<defs><clipPath id="apple-now-playing-icon-karaoke-half"><rect width="12" height="24"/></clipPath></defs><path fill="currentColor" stroke="none" opacity=".36" fill-rule="evenodd" d="M4.2 20 10.3 4h3.4l6.1 16h-3.5l-1.2-3.6H8.9L7.7 20H4.2Zm5.7-6.5h4.2L12 7.1l-2.1 6.4Z"/><path fill="currentColor" stroke="none" fill-rule="evenodd" clip-path="url(#apple-now-playing-icon-karaoke-half)" d="M4.2 20 10.3 4h3.4l6.1 16h-3.5l-1.2-3.6H8.9L7.7 20H4.2Zm5.7-6.5h4.2L12 7.1l-2.1 6.4Z"/>',
     roman: '<text x="12" y="19.5" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="600" fill="currentColor" stroke="none">a</text>',
+    minimize: '<path d="M4 16h16" stroke-width="3"/>',
     screen: '<path d="M14 3h7v7m0-7-7 7m-4 11H3v-7m0 7 7-7"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
   };
@@ -5140,6 +5141,15 @@ window.AppleNowPlayingExtView = class {
       return runtime?.c;
     }
 
+    function playbackStreams(cache) {
+      // The playback module moved from 148 in 3.1.41 to 147 in 3.1.44.
+      for (const id of [148, 147]) {
+        const streams = cache?.[id]?.exports;
+        if (typeof streams?.b === 'function' && typeof streams?.a?.subscribe === 'function' &&
+            typeof streams?.e?.subscribe === 'function') return streams;
+      }
+    }
+
     function findStore() {
       const currentRoot = document.getElementById('root');
       if (root !== currentRoot) {
@@ -5219,7 +5229,7 @@ window.AppleNowPlayingExtView = class {
     function read() {
       const currentStore = findStore();
       const cache = modules();
-      const audio = cache?.[148]?.exports;
+      const audio = playbackStreams(cache);
       syncSubscriptions(currentStore, audio?.e);
       const state = currentStore?.getState();
       const playing = state?.playing || {};
@@ -5258,7 +5268,7 @@ window.AppleNowPlayingExtView = class {
       const isSong = !!playing.curTrack && !/voice/i.test(playing.resourceType || '');
       const queueEditable = isSong && hasDispatch && !!state?.playingList && !['playFm', 'playAi'].includes(playing.playingMode);
       const player = cache?.[4]?.exports?.AudioPlayer;
-      const audioAvailable = typeof cache?.[148]?.exports?.a?.subscribe === 'function' &&
+      const audioAvailable = typeof audio?.a?.subscribe === 'function' &&
         typeof player?.subscribeAudioData === 'function' && typeof player?.setAudioDataEnableState === 'function';
       const quality = id && number(playing.resourcePlayingQuality) !== undefined ? cache?.[41]?.exports?.e?.(playing.resourcePlayingQuality) : undefined;
       const currentEntry = playing.curPlaying || {};
@@ -5446,7 +5456,7 @@ window.AppleNowPlayingExtView = class {
         }
       },
       watchAudio(onData, onStatus) {
-        const stream = modules()?.[148]?.exports?.a;
+        const stream = playbackStreams(modules())?.a;
         const player = modules()?.[4]?.exports?.AudioPlayer;
         if (typeof stream?.subscribe !== 'function' || typeof player?.subscribeAudioData !== 'function' ||
             typeof player?.setAudioDataEnableState !== 'function') {
@@ -6099,6 +6109,7 @@ window.AppleNowPlayingExtView = class {
       <button type="button" class="apple-now-playing-grip" data-action="close" aria-label="收起播放页" title="收起播放页（Esc）"></button>
       <div class="apple-now-playing-window-tools">
         ${button('settings', '播放页设置', 'settings', 'apple-now-playing-settings-button')}
+        ${button('minimize', '最小化网易云音乐', 'minimize')}
         ${button('screen', '切换全屏', 'screen', 'apple-now-playing-screen')}
       </div>
       <div class="apple-now-playing-left">
@@ -8169,6 +8180,12 @@ window.AppleNowPlayingExtView = class {
     else if (action !== 'menu' && !view.menu.hidden) closePopups();
     switch (action) {
       case 'close': close(); break;
+      case 'minimize': {
+        const minimize = document.querySelector('.cmd-icon-minimize[aria-label="minimize"]');
+        if (minimize) minimize.click();
+        else notify('当前网易云窗口未提供最小化按钮');
+        break;
+      }
       case 'screen':
         if (document.fullscreenElement === page) document.exitFullscreen().catch(() => {});
         else page.requestFullscreen?.().catch(() => {});
