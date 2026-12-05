@@ -5143,11 +5143,11 @@ window.AppleNowPlayingExtView = class {
 
     function playbackStreams(cache) {
       // The playback module moved from 148 in 3.1.41 to 147 in 3.1.44.
-      for (const id of [148, 147]) {
-        const streams = cache?.[id]?.exports;
-        if (typeof streams?.b === 'function' && typeof streams?.a?.subscribe === 'function' &&
-            typeof streams?.e?.subscribe === 'function') return streams;
-      }
+      const legacy = cache?.[148]?.exports;
+      const current = cache?.[147]?.exports;
+      if (typeof legacy?.a?.subscribe === 'function') return legacy;
+      if (typeof current?.b === 'function' && typeof current?.e?.subscribe === 'function') return current;
+      return legacy;
     }
 
     function findStore() {
