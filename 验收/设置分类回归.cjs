@@ -130,32 +130,44 @@ run(async ({ evaluate, call, action, setting, until, pause }) => {
   } + ')()');
   await until('test.config().querySelector("div").textContent', '当前曲目歌词来源：AMLL TTML');
   await evaluate('test.position(6.5)');
-  await setting('fontSize', '42');
-  const vocalSizes = `[...document.querySelectorAll(".apple-now-playing-lyrics .lyric_player_lyricMainLine")]
-    .map(node => getComputedStyle(node).fontSize)`;
-  await until(vocalSizes, ['42px', '24px', '36px', '24px']);
-  await setting('backgroundVocalSize', 23);
-  await until(vocalSizes, ['42px', '23px', '36px', '23px']);
-  await setting('duetSize', 48);
+  const vocalSizes = `(() => {
+    const lines = [...document.querySelectorAll(".apple-now-playing-lyrics .lyric_player_lyricMainLine")];
+    const base = parseFloat(getComputedStyle(lines[0]).fontSize);
+    return lines.map(node => +(parseFloat(getComputedStyle(node).fontSize) / base).toFixed(3));
+  })()`;
+  await setting('fontSize', 6);
+  await setting('backgroundVocalSize', 60);
+  await setting('duetSize', 90);
+  await until(vocalSizes, [1, 0.6, 0.9, 0.6]);
+  await setting('backgroundVocalSize', 10);
+  await until(vocalSizes, [1, 0.3, 0.9, 0.3]);
+  await setting('duetSize', 50);
   assert.ok(!keys.includes('backingSize'));
-  await setting('fontSize', '60');
-  await until(vocalSizes, ['60px', '23px', '48px', '23px']);
+  await setting('fontSize', 3);
+  await until(vocalSizes, [1, 0.3, 0.5, 0.3]);
   const saved = await evaluate('JSON.parse(localStorage.getItem("apple-now-playing.preferences-v2"))');
-  assert.equal(saved.backgroundVocalSize, 23);
-  assert.equal(saved.duetSize, 48);
+  assert.equal(saved.backgroundVocalSize, 30);
+  assert.equal(saved.duetSize, 50);
   for (const key of ['backgroundVocalSize', 'duetSize']) {
     await evaluate(row(key) + '.querySelector("button").click()');
   }
-  await until(vocalSizes, ['60px', '24px', '36px', '24px']);
+  await until(vocalSizes, [1, 0.5, 0.75, 0.5]);
   await evaluate('test.song("963","括号和声样本");test.position(5.4)');
   const standalone = 'document.querySelector(".apple-now-playing-lyrics .anp-background-vocal .lyric_player_lyricMainLine")';
-  const standaloneSize = '(node=>node&&getComputedStyle(node).fontSize)(' + standalone + ')';
+  const standaloneSize = '(() => { const node = ' + standalone +
+    '; return node ? +parseFloat(getComputedStyle(node).fontSize).toFixed(2) : null; })()';
+  const expectedStandalone = `(() => {
+    const stops = [.42, .56, .70, .84, .98, 1.12, 1.26];
+    const index = Number(document.querySelector("[data-preference=fontSize]").value);
+    const percent = Number(document.querySelector("[data-preference=backgroundVocalSize]").value);
+    return +(Math.min(innerWidth * 3.15, innerHeight * 5.2) / 100 * stops[index] * percent / 100).toFixed(2);
+  })()`;
   await until('!!' + standalone, true);
-  await until(standaloneSize, '24px');
-  await setting('backgroundVocalSize', 31);
-  await setting('fontSize', '24');
-  await until(standaloneSize, '31px');
-  await setting('fontSize', 'auto');
+  await until(standaloneSize, await evaluate(expectedStandalone));
+  await setting('backgroundVocalSize', 40);
+  await until(standaloneSize, await evaluate(expectedStandalone));
+  await evaluate(row('fontSize') + '.querySelector("button").click()');
+  await until('JSON.parse(localStorage.getItem("apple-now-playing.preferences-v2")).fontSize', 3);
 
   for (const [width, height] of [[1605, 1315], [1240, 900], [360, 740], [565, 770], [1120, 380]]) {
     await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
@@ -197,12 +209,12 @@ run(async ({ evaluate, call, action, setting, until, pause }) => {
       if (!preferences) {
         const defaults = {
           display: 'all', alias: 'translated', background: 'fluid', fluidQuality: 'balanced',
-          fluidFps: '30', fontSize: 'auto', alignment: 'middle', scrollStyle: 'spring',
+          fluidFps: '30', fontSize: '3', alignment: 'middle', scrollStyle: 'spring',
           coverShadow: true, textShadow: true, textGlow: true, translation: true, roman: true,
           karaoke: true, romanKaraoke: true, originalBold: true, scrollbar: true, preview: true,
           lyricLift: true, lyricFade: true, lyricScale: true, lyricBlur: true,
           audioReactive: false, customFont: false, romanGrouping: false,
-          translationSize: '64', romanSize: '64', backgroundVocalSize: '24', duetSize: '36', globalOffset: '0',
+          translationSize: '64', romanSize: '64', backgroundVocalSize: '60', duetSize: '90', globalOffset: '0',
         };
         const actual = await evaluate(`Object.fromEntries(${JSON.stringify(Object.keys(defaults))}.map(key => {
           const field = document.querySelector('[data-preference=' + key + ']');

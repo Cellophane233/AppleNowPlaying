@@ -20,6 +20,7 @@
     karaoke: '<defs><clipPath id="apple-now-playing-icon-karaoke-half"><rect width="12" height="24"/></clipPath></defs><path fill="currentColor" stroke="none" opacity=".36" fill-rule="evenodd" d="M4.2 20 10.3 4h3.4l6.1 16h-3.5l-1.2-3.6H8.9L7.7 20H4.2Zm5.7-6.5h4.2L12 7.1l-2.1 6.4Z"/><path fill="currentColor" stroke="none" fill-rule="evenodd" clip-path="url(#apple-now-playing-icon-karaoke-half)" d="M4.2 20 10.3 4h3.4l6.1 16h-3.5l-1.2-3.6H8.9L7.7 20H4.2Zm5.7-6.5h4.2L12 7.1l-2.1 6.4Z"/>',
     roman: '<text x="12" y="19.5" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="600" fill="currentColor" stroke="none">a</text>',
     screen: '<path d="M14 3h7v7m0-7-7 7m-4 11H3v-7m0 7 7-7"/>',
+    screenIn: '<path d="M20 10h-6V4m0 6 7-7M4 14h6v6m-7 1 7-7"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
   };
 
@@ -40,6 +41,11 @@
     ? items.map(item => typeof item === 'string' ? item : item?.name).filter(Boolean).join(' / ')
     : typeof items === 'string' ? items : '';
   const number = (value) => value == null || value === '' || !Number.isFinite(Number(value)) ? undefined : Number(value);
+  const FONT_SIZE_STOPS = Object.freeze([.42, .56, .70, .84, .98, 1.12, 1.26]);
+  const FONT_SIZE_BASE = Object.freeze({ width: 3.15, height: 5.2 });
+  const fontSizeScale = (value) => FONT_SIZE_STOPS[
+    clamp(Math.round(number(value) ?? 0), 0, FONT_SIZE_STOPS.length - 1)
+  ];
   const lyricSpringSettings = Object.freeze({ duration: 560, dampingRatio: .83 });
   const panelSpringSettings = Object.freeze({ duration: 520, dampingRatio: .78 });
   const lyricPanelFadeSettings = Object.freeze({ outDuration: 200, inDuration: 180, slideInDelay: 90 });
@@ -51,6 +57,7 @@
 
   const storagePrefix = 'apple-now-playing.';
   const preferencesKey = storagePrefix + 'preferences-v2';
+  const vocalSizePercentKey = storagePrefix + 'vocal-size-percent';
   const offsetsKey = storagePrefix + 'lyric-offsets';
   const takeoverKey = storagePrefix + 'takeover-vinyl';
   const settingDefinitions = [
@@ -64,12 +71,12 @@
     { group: '歌词', key: 'lyricFade', label: '歌词渐隐', value: true },
     { group: '歌词', key: 'lyricScale', label: '歌词缩放', value: true },
     { group: '歌词', key: 'lyricBlur', label: '歌词模糊', value: true },
-    { group: '歌词', key: 'fontSize', label: '原文字号', value: 'auto',
-      options: [['auto', '随窗口调整'], ...[24, 28, 32, 36, 42, 48, 54, 60].map(size => [String(size), size + ' px'])] },
+    { group: '歌词', key: 'fontSize', label: '原文字号', value: 3,
+      min: 0, max: 6, step: 1 },
     { group: '歌词', key: 'translationSize', label: '译文相对字号', value: 64, min: 40, max: 100, step: 2 },
     { group: '歌词', key: 'romanSize', label: '罗马音相对字号', value: 64, min: 40, max: 100, step: 2 },
-    { group: '歌词', key: 'backgroundVocalSize', label: '背景歌词大小', value: 24, min: 12, max: 72, step: 1, unit: 'px' },
-    { group: '歌词', key: 'duetSize', label: '对唱歌词大小', value: 36, min: 12, max: 72, step: 1, unit: 'px' },
+    { group: '歌词', key: 'backgroundVocalSize', label: '背景歌词大小', value: 50, min: 30, max: 100, step: 2 },
+    { group: '歌词', key: 'duetSize', label: '对唱歌词大小', value: 75, min: 30, max: 100, step: 2 },
     { group: '歌词', key: 'alignment', label: '当前行位置', value: 'middle',
       options: [['upper', '靠上'], ['middle', '居中']] },
     { group: '歌词', key: 'scrollbar', label: '手动滚动时显示歌词滚动条', value: true },
@@ -137,11 +144,50 @@
     if (definition.kind === 'text') return typeof value === 'string' ? value.replace(/[\u0000-\u001f]/g, ' ').slice(0, 512).trim() : definition.value;
     if (definition.options) return definition.options.some(([key]) => key === value) ? value : definition.value;
     if (typeof definition.value === 'boolean') return typeof value === 'boolean' ? value : definition.value;
+    if (definition.key === 'fontSize') {
+      if (value === 'auto' || value == null || value === '') return 3;
+      const legacySizes = [24, 28, 32, 36, 42, 48, 54, 60];
+      const legacyIndex = legacySizes.indexOf(Number(value));
+      if (legacyIndex >= 0) return Math.round(legacyIndex * 6 / (legacySizes.length - 1));
+      const numeric = number(value);
+      if (numeric !== undefined && numeric >= 24 && numeric <= 60) {
+        let index = 0;
+        while (index < legacySizes.length - 1 && legacySizes[index + 1] < numeric) index += 1;
+        const span = legacySizes[index + 1] - legacySizes[index];
+        const position = index + (numeric - legacySizes[index]) / span;
+        return Math.round(clamp(position * 6 / (legacySizes.length - 1), definition.min, definition.max));
+      }
+    }
     return clamp(number(value) ?? definition.value, definition.min, definition.max);
   }
 
   const savedPreferences = storedObject(preferencesKey);
   const hasLegacyLyricMotion = ['wordMotion', 'fillStyle', 'longNote'].some(key => key in savedPreferences);
+  const hasLegacyFontSize = typeof savedPreferences.fontSize === 'string';
+  let hasLegacyVocalSizes = false;
+  try {
+    hasLegacyVocalSizes = !localStorage.getItem(vocalSizePercentKey);
+    if (hasLegacyVocalSizes) {
+      // Old builds stored px in 12–72; this build stores a percentage of the main
+      // lyric size. Scale by 50/24 so the old defaults (24/36 px) land exactly on
+      // the new ones (50/75 %), leave the definition default alone when the user
+      // never saved a value, and treat anything that would overflow 100 as a
+      // percentage from an intermediate build instead of scaling it twice.
+      const migrateVocalSize = value => {
+        const legacy = number(value);
+        if (legacy === undefined) return undefined;
+        const scaled = Math.round(clamp(legacy, 12, 72) * 50 / 24);
+        return scaled > 100 ? Math.round(clamp(legacy, 30, 100)) : scaled;
+      };
+      const backgroundVocal = migrateVocalSize(savedPreferences.backgroundVocalSize);
+      const duet = migrateVocalSize(savedPreferences.duetSize);
+      if (backgroundVocal !== undefined) savedPreferences.backgroundVocalSize = backgroundVocal;
+      if (duet !== undefined) savedPreferences.duetSize = duet;
+      localStorage.setItem(vocalSizePercentKey, '1');
+    }
+  } catch (_) {
+    hasLegacyVocalSizes = false;
+  }
   if (typeof savedPreferences.lyricLift !== 'boolean') {
     if (savedPreferences.wordMotion === 'none') savedPreferences.lyricLift = false;
     if (['word', 'character', 'slide'].includes(savedPreferences.wordMotion)) savedPreferences.lyricLift = true;
@@ -149,7 +195,7 @@
   const preferences = Object.fromEntries(settingDefinitions.map(definition =>
     [definition.key, settingValue(definition, savedPreferences[definition.key])]));
   const songOffsets = storedObject(offsetsKey);
-  if (hasLegacyLyricMotion || 'scheme' in savedPreferences || savedPreferences.background === 'none' ||
+  if (hasLegacyLyricMotion || hasLegacyFontSize || hasLegacyVocalSizes || 'scheme' in savedPreferences || savedPreferences.background === 'none' ||
       'backingSize' in savedPreferences || 'blankBlur' in savedPreferences || 'blankDim' in savedPreferences) {
     saveObject(preferencesKey, preferences);
   }
@@ -1479,6 +1525,7 @@
   let dirty = true, sampleAt = 0;
   let backdropIndex = 0, paletteImage, coverKey;
   let lyrics = [], lyricRequest, lyricTrackId, restartLyrics = false;
+  let lyricPrefetch, lyricPrefetchId, lyricPrefetchTask;
   let lyricFocus = -1, browseUntil = 0;
   let tab = 'lyrics';
   let queueReference, queueCurrent;
@@ -1682,6 +1729,7 @@
     view.settingsToggle.setAttribute('aria-controls', view.settings.id);
     view.settingsToggle.setAttribute('aria-expanded', 'false');
     applyPreferences();
+    syncFullScreen();
     for (const layer of view.backdrop) {
       layer.addEventListener('transitionend', event => {
         if (event.propertyName === 'opacity') layer.classList.remove('apple-now-playing-fading');
@@ -2148,13 +2196,35 @@
           const update = () => setPreference(definition.key, input.type === 'checkbox' ? input.checked :
             input.type === 'range' ? input.valueAsNumber : input.value);
           input.addEventListener(input.type === 'range' ? 'input' : 'change', update);
-          label.append(caption, input);
+          if (key === 'fontSize') {
+            row.classList.add('apple-now-playing-font-row');
+            const slider = document.createElement('span');
+            slider.className = 'apple-now-playing-font-slider';
+            const scale = document.createElement('span');
+            scale.className = 'apple-now-playing-font-scale';
+            scale.setAttribute('aria-hidden', 'true');
+            for (const [name, position] of [['小', '0'], ['中', '50'], ['大', '100']]) {
+              const mark = document.createElement('span');
+              mark.textContent = name;
+              mark.dataset.position = position;
+              scale.append(mark);
+            }
+            const track = document.createElement('span');
+            track.className = 'apple-now-playing-font-track';
+            const dot = document.createElement('span');
+            dot.className = 'apple-now-playing-font-dot';
+            track.append(dot);
+            slider.append(scale, track, input);
+            label.append(caption, slider);
+          } else {
+            label.append(caption, input);
+          }
           if (picker) label.append(picker.element);
           row.prepend(label);
           let reset;
           if (input.type === 'range') {
             row.classList.add('apple-now-playing-pref-range');
-            row.append(output);
+            if (key !== 'fontSize') row.append(output);
             reset = document.createElement('button');
             reset.type = 'button';
             reset.textContent = '重置';
@@ -2460,11 +2530,12 @@
     view.fluid.hidden = !['fluid', 'fluid-static'].includes(preferences.background);
     applyFontFamilies();
     fluidRenderer.invalidate();
-    page.style.setProperty('--apple-now-playing-font-size', preferences.fontSize === 'auto' ? '' : preferences.fontSize + 'px');
+    const fontScale = fontSizeScale(preferences.fontSize);
+    page.style.setProperty('--apple-now-playing-font-size', `min(${(FONT_SIZE_BASE.width * fontScale).toFixed(3)}vw, ${(FONT_SIZE_BASE.height * fontScale).toFixed(3)}vh)`);
     page.style.setProperty('--apple-now-playing-translation-size', preferences.translationSize / 100 + 'em');
     page.style.setProperty('--apple-now-playing-roman-size', preferences.romanSize / 100 + 'em');
-    page.style.setProperty('--apple-now-playing-background-vocal-size', preferences.backgroundVocalSize + 'px');
-    page.style.setProperty('--apple-now-playing-duet-size', preferences.duetSize + 'px');
+    page.style.setProperty('--apple-now-playing-background-vocal-size', preferences.backgroundVocalSize / 100 + 'em');
+    page.style.setProperty('--apple-now-playing-duet-size', preferences.duetSize / 100 + 'em');
     page.style.setProperty('--apple-now-playing-background-blur', preferences.blur + 'px');
     const dim = preferences.background === 'gradient' ? preferences.gradientDim :
       preferences.background === 'blur' ? preferences.blurDim : 0;
@@ -2495,7 +2566,12 @@
       }
       field.picker?.sync();
       if (dropdown?.select === field.input && field.row.hidden) closeDropdown();
-      field.output.textContent = preferences[definition.key] + (definition.unit ? ' ' + definition.unit : definition.key.includes('Size') ? '%' : '');
+      if (key === 'fontSize') {
+        field.output.textContent = '';
+        field.input.parentElement.style.setProperty('--anp-font-pos', `${Number(preferences.fontSize) / 6 * 100}%`);
+      } else {
+        field.output.textContent = preferences[definition.key] + (definition.unit ? ' ' + definition.unit : definition.key.includes('Size') ? '%' : '');
+      }
     }
     view.fontChooser.hidden = !preferences.customFont;
     view.settingsGroups.get('fonts').hidden = !preferences.customFont;
@@ -2935,6 +3011,7 @@
     const active = document.fullscreenElement === page;
     button.disabled = !document.fullscreenEnabled || (!!document.fullscreenElement && !active);
     button.setAttribute('aria-pressed', String(active));
+    button.innerHTML = icon(active ? 'screenIn' : 'screen');
     setButtonLabel(button, active ? '退出全屏' : '进入全屏');
   }
 
@@ -3017,7 +3094,35 @@
     if (!activity) return;
     const left = page.querySelector('.apple-now-playing-left');
     const style = getComputedStyle(left);
-    const controls = page.querySelector('.apple-now-playing-controls').getBoundingClientRect().height;
+    const alias = page.querySelector('.apple-now-playing-alias');
+    let aliasSpace = 0;
+    if (alias.hidden) {
+      // A hidden alias is `display: none`, so neither its height nor its resolved
+      // line-height can be read. Measure a copy taken out of flow instead: it
+      // inherits the same context, does not move the surrounding layout, and
+      // matches the real box to the pixel. Fall back to the old estimate when the
+      // probe cannot be laid out.
+      const aliasStyle = getComputedStyle(alias);
+      const fallbackLine = aliasStyle.lineHeight.endsWith('px') ? parseFloat(aliasStyle.lineHeight) :
+        (parseFloat(aliasStyle.fontSize) || 0) * 1.25;
+      aliasSpace = fallbackLine + (parseFloat(aliasStyle.marginTop) || 0);
+      if (alias.parentElement) {
+        const probe = alias.cloneNode(false);
+        probe.textContent = '\u00a0';
+        probe.hidden = false;
+        probe.setAttribute('aria-hidden', 'true');
+        probe.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none;';
+        alias.parentElement.append(probe);
+        try {
+          const measured = probe.getBoundingClientRect().height +
+            (parseFloat(getComputedStyle(probe).marginTop) || 0);
+          if (measured > 0 && Number.isFinite(measured)) aliasSpace = measured;
+        } finally {
+          probe.remove();
+        }
+      }
+    }
+    const controls = page.querySelector('.apple-now-playing-controls').getBoundingClientRect().height + aliasSpace;
     const reserved = Math.ceil(controls + (parseFloat(style.rowGap) || 0) +
       (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0) + 2);
     const value = reserved + 'px';
@@ -3127,6 +3232,10 @@
       lyricRequest.abort();
       lyricRequest = undefined;
     }
+    lyricPrefetch?.abort();
+    lyricPrefetch = undefined;
+    lyricPrefetchId = undefined;
+    lyricPrefetchTask = undefined;
     coverKey = undefined;
     cancelPalette();
     view.cover.removeAttribute('src');
@@ -3799,11 +3908,12 @@
     return samples.map(rgb => color(rgb));
   }
 
-  function updateBackdrop(id, url) {
+  function updateBackdrop(id, url, ready, done) {
     cancelPalette();
     const next = view.backdrop[1 - backdropIndex];
     const previous = view.backdrop[backdropIndex];
-    function apply(colors, image) {
+    async function apply(colors, image) {
+      if (ready) await ready;
       if (!activity) return;
       const current = host.read();
       if (current.id !== id || current.cover !== url) return;
@@ -3820,6 +3930,7 @@
       previous.classList.toggle('apple-now-playing-fading', !reducedMotion.matches);
       previous.classList.remove('on');
       backdropIndex = 1 - backdropIndex;
+      done?.();
     }
     if (!url) { apply(); return; }
     const img = paletteImage = new Image();
@@ -3899,6 +4010,7 @@
   }
 
   function setLyricStatus(status) {
+    view.status.dataset.loading = String(status.startsWith('正在加载'));
     text(view.status, status);
     view.status.hidden = tab !== 'lyrics' || lyrics.length > 0;
   }
@@ -4025,6 +4137,9 @@
 
   const lyricCacheVersion = 1;
   const lyricCacheMaxAge = 7 * 24 * 60 * 60 * 1000;
+  // A prefetch that has not settled by now is not worth blocking the new track
+  // for: give up on it and let this track fetch on its own.
+  const lyricPrefetchWait = 600;
   const lyricSourcesKey = storagePrefix + 'lyric-sources';
   const builtInLyricSources = {
     amll: { name: 'AMLL TTML', formats: ['AMLL TTML'] },
@@ -4180,6 +4295,13 @@
     restartLyrics = false;
     lyricRequest?.abort();
     lyricRequest = undefined;
+    const reusePrefetch = lyricPrefetchId === id ? lyricPrefetchTask : undefined;
+    if (!reusePrefetch) {
+      lyricPrefetch?.abort();
+      lyricPrefetch = undefined;
+      lyricPrefetchId = undefined;
+      lyricPrefetchTask = undefined;
+    }
     if (!sameTrack) {
       lyricDetails = { contributors: [], metadata: [], supplements: [] };
       rawLyrics = [];
@@ -4205,6 +4327,16 @@
     const song = snapshot;
     const sources = lyricSourceSettings;
     try {
+      if (reusePrefetch) {
+        let wait;
+        const settled = await Promise.race([
+          reusePrefetch.then(() => true, () => true),
+          new Promise(resolve => { wait = setTimeout(() => resolve(false), lyricPrefetchWait); }),
+        ]);
+        clearTimeout(wait);
+        if (!settled && lyricPrefetchId === id) lyricPrefetch?.abort();
+        if (!current()) return;
+      }
       const cache = await openLyricCache(id);
       if (!current()) return;
       const entry = cache?.entry;
@@ -4213,7 +4345,10 @@
       if (cached) {
         publishLyrics(cached.rows, cached.source, cached.details, snapshot.duration);
         const age = Date.now() - cached.savedAt;
-        if (!sourcesChanged && age >= 0 && age < lyricCacheMaxAge) return;
+        if (!sourcesChanged && age >= 0 && age < lyricCacheMaxAge) {
+          prefetchNextLyrics(snapshot);
+          return;
+        }
       }
       await fetchLyricSources(song, request, current, (rows, source, details) => {
         const valid = hasLyricText(rows);
@@ -4224,6 +4359,7 @@
         writeLyricCache(cache.fs, cache.directory, cache.file, { version: lyricCacheVersion, id,
           sourceRevision: sources.revision, savedAt: Date.now(), source, details, rows });
       }, { cached, sources });
+      if (current()) prefetchNextLyrics(snapshot);
     } catch (error) {
       if (!current()) return;
       if (!lyrics.length) publishLyrics([], '歌词获取失败', undefined, snapshot.duration);
@@ -4231,6 +4367,65 @@
     } finally {
       if (lyricRequest === request) lyricRequest = undefined;
     }
+  }
+
+  function nextQueueSong(current) {
+    if (!current || !['playOrder', 'playCycle'].includes(current.mode)) return;
+    const queue = Array.isArray(current.queue) ? current.queue : [];
+    if (!queue.length) return;
+    const ordered = queue.map((item, index) => ({ item, index })).filter(({ item }) => item)
+      .sort((a, b) => (number(a.item.displayOrder) ?? a.index) - (number(b.item.displayOrder) ?? b.index));
+    const currentIndex = ordered.findIndex(({ item }) => current.resourceId ?
+      String(item.resourceId) === current.resourceId :
+      String(item.trackId || item.track?.id || item.localTrack?.id) === current.id);
+    if (currentIndex < 0) return;
+    const entry = ordered[currentIndex + 1]?.item;
+    if (!entry) return;
+    const track = entry.track?.name ? entry.track : entry.localTrack?.origin || entry.localTrack || entry;
+    const id = String(entry.resourceId || entry.trackId || track.id || '');
+    if (!/^\d+$/.test(id) || id === current.id) return;
+    const duration = number(track.duration ?? entry.duration ?? 0);
+    return {
+      id, name: track.name || '', artist: artists(track.artists || track.ar),
+      album: track.album?.name || track.al?.name || '',
+      duration: duration > 1000 ? duration / 1000 : duration,
+      artistItems: track.artists || track.ar || [], aliases: track.alias || [],
+    };
+  }
+
+  async function prefetchNextLyrics(current) {
+    const song = nextQueueSong(current);
+    if (!song || lyricPrefetchId === song.id) return;
+    lyricPrefetch?.abort();
+    const request = lyricPrefetch = new AbortController();
+    lyricPrefetchId = song.id;
+    const sources = lyricSourceSettings;
+    const task = lyricPrefetchTask = (async () => {
+      try {
+        const cache = await openLyricCache(song.id);
+        if (!cache || request.signal.aborted) return;
+        const entry = cache.entry;
+        const sourcesChanged = (entry?.sourceRevision ?? 0) !== sources.revision;
+        const cached = sourcesChanged && entry?.details.customSourceId ? undefined : entry;
+        if (cached && !sourcesChanged && Date.now() - cached.savedAt < lyricCacheMaxAge) return;
+        await fetchLyricSources(song, request, () => !request.signal.aborted, (rows, source, details) => {
+          if (!hasLyricText(rows)) return;
+          writeLyricCache(cache.fs, cache.directory, cache.file, {
+            version: lyricCacheVersion, id: song.id, sourceRevision: sources.revision,
+            savedAt: Date.now(), source, details, rows,
+          });
+        }, { cached, sources });
+      } catch (_) {
+        // Prefetch failure must not affect playback.
+      } finally {
+        if (lyricPrefetch === request) {
+          lyricPrefetch = undefined;
+          lyricPrefetchId = undefined;
+          lyricPrefetchTask = undefined;
+        }
+      }
+    })();
+    await task;
   }
 
   async function fetchLyricSources(song, request, current, accept, { cached, sources, cacheMode }) {
@@ -4929,27 +5124,58 @@
     view.coverBox.style.removeProperty('background-image');
   }
 
+  // A cover that neither loads nor errors must not hold the backdrop forever.
+  const coverWait = 4000;
+
   function updateCover(id, url) {
     const key = id + '|' + url;
     if (key === coverKey) return;
     coverKey = key;
     clearSharedArt();
-    fluidRenderer.setCover(undefined);
     page.style.setProperty('--apple-now-playing-cover-image', url ? 'url(' + JSON.stringify(url) + ')' : 'none');
-    // Replace the loading element so late events from a former URL can only
-    // affect the detached image.
     const img = document.createElement('img');
     img.alt = '';
     img.hidden = true;
-    img.addEventListener('load', () => {
-      if (view.cover !== img || host.trackId() !== id) return;
-      img.hidden = false;
-      clearSharedArt();
-    });
-    view.cover.replaceWith(img);
-    view.cover = img;
-    if (url) img.src = url;
-    updateBackdrop(id, url);
+    let readyResolve;
+    const ready = new Promise(resolve => { readyResolve = resolve; });
+    let loaded = false;
+    let timedOut = false;
+    let settled = false;
+    let timer;
+    // Settle on load, error or timeout so a stuck request still releases the
+    // backdrop swap. On timeout the old cover stays visible.
+    const settle = value => {
+      if (settled) return;
+      settled = true;
+      loaded = value;
+      clearTimeout(timer);
+      readyResolve();
+    };
+    const swap = () => {
+      if (coverKey !== key || host.trackId() !== id || view.cover === img) return;
+      if (timedOut) return;
+      if (loaded) {
+        img.hidden = false;
+        view.cover.replaceWith(img);
+        view.cover = img;
+        clearSharedArt();
+      } else {
+        const blank = document.createElement('img');
+        blank.alt = '';
+        blank.hidden = true;
+        view.cover.replaceWith(blank);
+        view.cover = blank;
+      }
+    };
+    img.addEventListener('load', () => settle(true), { once: true });
+    img.addEventListener('error', () => settle(false), { once: true });
+    if (url) {
+      timer = setTimeout(() => { timedOut = true; settle(false); }, coverWait);
+      img.src = url;
+    } else {
+      settle(true);
+    }
+    updateBackdrop(id, url, ready, swap);
   }
 
   function paintSnapshot(previous, time) {

@@ -257,6 +257,14 @@ async function run(extraTests, options = {}) {
       const communityUrl = 'https://github.com/amll-dev/amll-ttml-db';
       assert.deepEqual(links, { urls: [communityUrl], host: [communityUrl, communityUrl], cancelled: [false, false, false] });
       for (const [suffix, value] of Object.entries(storageValues)) {
+        if (suffix === 'preferences-v2') {
+          const migrated = await evaluate('JSON.parse(localStorage.getItem("apple-now-playing.preferences-v2"))');
+          assert.equal(migrated.gradientDim, 18);
+          assert.equal(migrated.fontSize, 3);
+          assert.equal(migrated.backgroundVocalSize, 50);
+          assert.equal(migrated.duetSize, 75);
+          continue;
+        }
         assert.equal(await evaluate('localStorage.getItem(' + JSON.stringify('apple-now-playing.' + suffix) + ')'), value);
         assert.equal(await evaluate('localStorage.getItem(' + JSON.stringify('apple-playing.' + suffix) + ')'), null);
         assert.equal(await evaluate('localStorage.getItem(' + JSON.stringify('apple-style-now-playing.' + suffix) + ')'), null);

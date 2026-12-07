@@ -199,7 +199,7 @@ body.apple-now-playing-replace-native #vinyl-page-container { display: none !imp
 #apple-now-playing-page .apple-now-playing-lyrics-list::before, #apple-now-playing-page .apple-now-playing-lyrics-list::after { content: ""; display:block; height: var(--apple-now-playing-lyric-pad, 32vh); flex: none; }
 #apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line {
   display: block; align-self: stretch; width: 100%; text-align: left; border-radius: clamp(14px,1.65vw,25px);
-  flex: none; font-size: clamp(24px, 3.15vw, 54px); font-weight: 760; line-height: 1.23;
+  flex: none; font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh)); font-weight: 760; line-height: 1.23;
   padding: clamp(10px,2vh,23px) clamp(13px,1.6vw,24px); color: #e4f7ff72;
   overflow-wrap: anywhere; transition: color .3s ease, background-color .2s ease;
 }
@@ -210,7 +210,10 @@ body.apple-now-playing-replace-native #vinyl-page-container { display: none !imp
 #apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line:focus-visible { outline-offset: -3px; }
 #apple-now-playing-page .apple-now-playing-lyric-translation { display: block; font-size: .62em; font-weight: 700; margin-top: .35em; opacity: .72; }
 #apple-now-playing-page .apple-now-playing-line.current .apple-now-playing-lyric-translation { color: #dbf2ff8e; opacity: 1; }
-#apple-now-playing-page .apple-now-playing-status { position: absolute; inset: 0; display: grid; place-content: center; color: var(--apple-now-playing-muted); pointer-events: none; }
+#apple-now-playing-page .apple-now-playing-status { position: absolute; inset: 0; box-sizing: border-box; width: 100%; padding: 0 clamp(18px, 4vw, 56px); display: grid; grid-template-columns: minmax(0, 1fr); place-content: center; place-items: center; color: var(--apple-now-playing-muted); pointer-events: none; font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh)); font-weight: 760; line-height: 1.2; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+#apple-now-playing-page .apple-now-playing-status[data-loading="true"] { background-image: linear-gradient(100deg, var(--apple-now-playing-muted) 0 35%, var(--apple-now-playing-fg) 50%, var(--apple-now-playing-muted) 65% 100%); background-size: 240% 100%; background-repeat: repeat; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; animation: apple-now-playing-status-enter .5s cubic-bezier(.2,.7,.2,1) both, apple-now-playing-status-sweep 2.6s linear infinite; }
+@keyframes apple-now-playing-status-enter { from { opacity: 0; transform: translateY(6px); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
+@keyframes apple-now-playing-status-sweep { from { background-position: 180% 50%; } to { background-position: -80% 50%; } }
 #apple-now-playing-page .apple-now-playing-tabs { display: flex; gap: clamp(10px,1.5vw,22px); position: absolute; right: 2.8vw; bottom: 3.6vh; color: #d4f1ffaf; opacity: 0; transition: opacity .45s ease; padding: 26px 22px 18px 30px; margin: -26px -22px -18px -30px; }
 #apple-now-playing-page .apple-now-playing-tabs.is-peeking { opacity: 1; }
 @media (hover: none) { #apple-now-playing-page .apple-now-playing-tabs { opacity: 1; } }
@@ -253,7 +256,7 @@ body.apple-now-playing-replace-native #vinyl-page-container { display: none !imp
   #apple-now-playing-page:not([data-panel="none"]) .apple-now-playing-transport .apple-now-playing-icon { height: 36px; }
   #apple-now-playing-page:not([data-panel="none"]) .apple-now-playing-volume { margin-top: 0; }
   #apple-now-playing-page .apple-now-playing-title { font-size: clamp(17px, 4vw, 23px); }
-  #apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line { font-size: clamp(22px, 5vw, 36px); padding: 10px 9px; }
+  #apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line { font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh)); padding: 10px 9px; }
   #apple-now-playing-page .apple-now-playing-tabs { right: var(--apple-now-playing-gutter); bottom: 9px; }
   #apple-now-playing-page .apple-now-playing-queue { padding: 0 4px; }
 }
@@ -433,7 +436,7 @@ body.apple-now-playing-replace-native #vinyl-page-container { display: none !imp
   position: absolute; left: 0; right: 0; width: 100%;
 }
 #apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line {
-  font-size: var(--apple-now-playing-font-size, clamp(24px, 3.15vw, 54px));
+  font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh));
   color: var(--apple-now-playing-idle); margin: 0;
 }
 #apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line.near { color: var(--apple-now-playing-near); }
@@ -516,6 +519,16 @@ body.apple-now-playing-replace-native #vinyl-page-container { display: none !imp
 #apple-now-playing-page .apple-now-playing-pref-row input[type="range"] { width: 85px; height: 20px; }
 #apple-now-playing-page .apple-now-playing-pref-row input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: #8887; }
 #apple-now-playing-page .apple-now-playing-pref-row input[type="range"]::-webkit-slider-thumb { width: 12px; height: 12px; background: var(--apple-now-playing-fg); margin-top: -4px; }
+#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-slider { position: relative; display: grid; grid-template-columns: 1fr; gap: 8px; flex: 1; min-width: 120px; padding-top: 2px; --anp-font-pos: 50%; }
+#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-scale { position: relative; height: 14px; margin: 0 5px; font-size: 11px; line-height: 1; color: var(--apple-now-playing-fg); }
+#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-scale > span { position: absolute; top: 0; white-space: nowrap; transform: translateX(-50%); }
+#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-scale > span[data-position="0"] { left: 0; transform: none; }
+#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-scale > span[data-position="50"] { left: 50%; }
+#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-scale > span[data-position="100"] { left: 100%; transform: translateX(-100%); }
+#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-track { position: relative; height: 4px; margin: 0 6px; border-radius: 999px; background: var(--apple-now-playing-track); }
+#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-dot { position: absolute; top: 50%; left: var(--anp-font-pos); width: 12px; height: 12px; border-radius: 50%; background: var(--apple-now-playing-fg); box-shadow: 0 1px 3px #0003; transform: translate(-50%, -50%); }
+#apple-now-playing-page .apple-now-playing-pref-row .apple-now-playing-font-slider input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#apple-now-playing-page .apple-now-playing-pref-row.apple-now-playing-font-row .apple-now-playing-pref-value { display: none; }
 #apple-now-playing-page .apple-now-playing-pref-row select {
   font: inherit; padding: 5px 6px; color: var(--apple-now-playing-fg); background: var(--apple-now-playing-surface);
   border: 1px solid #8886; border-radius: 6px; max-width: 160px;
@@ -576,7 +589,7 @@ img.apple-now-playing-shared-thumbnail { visibility: hidden !important; }
 #apple-now-playing-page .apple-now-playing-mode:is([data-mode=playCycle], [data-mode=playOneCycle], [data-mode=playRandom]) { color: var(--apple-now-playing-fg); }
 #apple-now-playing-page select:where(:not(.apple-now-playing-host-portal *)):focus-visible, #apple-now-playing-page textarea:where(:not(.apple-now-playing-host-portal *)):focus-visible { outline: 2px solid var(--apple-now-playing-fg); outline-offset: 3px; }
 @media (max-width: 800px), (max-height: 400px) {
-  #apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line { font-size: var(--apple-now-playing-font-size, clamp(22px, 5vw, 36px)); }
+  #apple-now-playing-page .apple-now-playing-lyrics-list .apple-now-playing-line { font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh)); }
   #apple-now-playing-page .apple-now-playing-offset button { padding: 5px 6px; }
   #apple-now-playing-page.controls-hidden:not([data-panel="none"]) .apple-now-playing-left { display: none; }
   #apple-now-playing-page.controls-hidden:not([data-panel="none"]) { grid-template-rows: minmax(0, 1fr); }
@@ -734,7 +747,7 @@ img.apple-now-playing-shared-thumbnail { visibility: hidden !important; }
 #apple-now-playing-page .apple-now-playing-line:is(.current, .departing) .apple-now-playing-line-content { transition-property: transform; }
 #apple-now-playing-page[data-lyric-scale="true"] .apple-now-playing-line:not(.current, .departing) .apple-now-playing-line-content { transform: scale(.98); }
 #apple-now-playing-page[data-lyric-fade="true"] .apple-now-playing-line-content { opacity: var(--apple-now-playing-line-opacity, 1); }
-#apple-now-playing-page[data-lyric-fade="true"] .apple-now-playing-lyrics { -webkit-mask-image: linear-gradient(transparent 0%,transparent 9%,rgba(0,0,0,.22) 17%,black 29%,black 70%,rgba(0,0,0,.18) 85%,transparent 94%,transparent 100%); }
+#apple-now-playing-page[data-lyric-fade="true"] .apple-now-playing-lyrics { -webkit-mask-image: linear-gradient(transparent 0%,rgba(0,0,0,.22) 5.6%,black 14%,black 86%,rgba(0,0,0,.18) 94.75%,transparent 100%); }
 #apple-now-playing-page[data-lyric-fade="false"] .apple-now-playing-lyrics, #apple-now-playing-page[data-lyric-browsing="true"] .apple-now-playing-lyrics { -webkit-mask-image: none; }
 #apple-now-playing-page[data-lyric-blur="true"] .apple-now-playing-line-content { filter: blur(var(--apple-now-playing-line-blur, 0)); }
 #apple-now-playing-page[data-lyric-browsing="true"] .apple-now-playing-line-content { filter: none; opacity: 1; }
@@ -944,7 +957,7 @@ img.apple-now-playing-shared-thumbnail { visibility: hidden !important; }
 #apple-now-playing-page .apple-now-playing-lyrics { overflow: hidden; }
 #apple-now-playing-page .apple-now-playing-amll-host { position: absolute; inset: 0; }
 #apple-now-playing-page .apple-now-playing-extspotify {
-  --amll-lp-font-size: var(--apple-now-playing-font-size, clamp(24px, 3.15vw, 54px));
+  --amll-lp-font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh));
   --amll-lp-color: var(--apple-now-playing-fg);
   --amll-lp-hover-bg-color: var(--apple-now-playing-hover);
   font-family: inherit;
@@ -1006,7 +1019,7 @@ img.apple-now-playing-shared-thumbnail { visibility: hidden !important; }
 }
 @media (max-width: 760px) {
   #apple-now-playing-page .apple-now-playing-extspotify {
-    --amll-lp-font-size: var(--apple-now-playing-font-size, clamp(22px, 5vw, 36px));
+    --amll-lp-font-size: var(--apple-now-playing-font-size, min(3.15vw, 5.2vh));
   }
 }
 

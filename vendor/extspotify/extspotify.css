@@ -7,7 +7,7 @@
   max-width: 100%;
   color: var(--amll-lp-color, white);
   mix-blend-mode: plus-lighter;
-  font-size: var(--amll-lp-font-size, max(max(4.7vh, 3.2vw), 12px));
+  font-size: var(--amll-lp-font-size, min(3.15vw, 5.2vh));
 }
 .amll-lyric-player.apple-now-playing-extspotify.dom {
   --amll-lp-line-width-aspect: 0.8;
