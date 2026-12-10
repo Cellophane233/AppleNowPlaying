@@ -611,8 +611,14 @@ img.apple-now-playing-shared-thumbnail { visibility: hidden !important; }
 #apple-now-playing-page .apple-now-playing-backgrounds .apple-now-playing-backdrop { z-index: 0; }
 #apple-now-playing-page .apple-now-playing-fluid {
   position: absolute; inset: -96px; width: calc(100% + 192px); height: calc(100% + 192px); display: block; z-index: 1;
-  filter: blur(24px) saturate(1.15);
 }
+/* A full-window blur filter re-rasters the layer whenever anything on the page
+ * changes, which saturates weak GPUs during word-level lyrics. The canvas is
+ * upscaled anyway, so performance mode drops the filter and keeps the soft look. */
+#apple-now-playing-page:not([data-low-power="true"]) .apple-now-playing-fluid { filter: blur(24px) saturate(1.15); }
+#apple-now-playing-page[data-low-power="true"] .apple-now-playing-word-glow { display: none; }
+/* blur(0px) still promotes a filter layer; drop it entirely in performance mode. */
+#apple-now-playing-page[data-low-power="true"] .lyric_player_lyricLine { filter: none !important; }
 #apple-now-playing-page:is([data-background="fluid"], [data-background="fluid-static"]) .apple-now-playing-backdrop { display: none; }
 /* Each source timing fragment moves its base ink, sweep and glow together. */
 #apple-now-playing-page :is(.apple-now-playing-word, .apple-now-playing-roman-word) {

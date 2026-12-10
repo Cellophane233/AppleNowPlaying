@@ -20,13 +20,14 @@ window.AppleNowPlayingExtView = class {
 
   configure(prefs, reduced) {
     const p = this.player;
-    p.setEnableBlur(!reduced && prefs.lyricBlur);
+    p.setEnableBlur(!reduced && prefs.lyricBlur && !prefs.lowPower);
     if (p.getEnableScale() !== (!reduced && prefs.lyricScale)) p.setEnableScale(!reduced && prefs.lyricScale);
     this.reduced = reduced;
     this.lift = prefs.lyricLift && !reduced;
     p.setAlignPosition(prefs.alignment === 'upper' ? .28 : .46);
     // The default uses the fork's spring and stagger settings verbatim.
     p.setIsSeeking(prefs.scrollStyle === 'spring');
+    this.clocked = prefs.pageFps !== 'screen';
     if (this.scrollStyle !== prefs.scrollStyle) {
       this.scrollStyle = prefs.scrollStyle;
       p.setLinePosYSpringParams({ damping: prefs.scrollStyle === 'spring' ? 12 : 15,
@@ -82,6 +83,14 @@ window.AppleNowPlayingExtView = class {
     const target = Math.max(0, Math.min(end, elapsed));
     const playing = rate > 0 && elapsed < end;
     if (playing && animation.playbackRate !== rate) animation.playbackRate = rate;
+    // A running Web Animation repaints at the display refresh rate, and paint
+    // properties like text glow and masks saturate weak GPUs. With a capped
+    // page clock, keep the effect paused and step currentTime from tick instead.
+    if (playing && this.clocked) {
+      if (animation.playState === 'running') animation.pause();
+      if (force || Math.abs((animation.currentTime ?? -Infinity) - target) > 8) animation.currentTime = target;
+      return;
+    }
     if (force || Math.abs((animation.currentTime ?? -Infinity) - target) > (playing ? 45 : .5)) {
       animation.currentTime = target;
     }
