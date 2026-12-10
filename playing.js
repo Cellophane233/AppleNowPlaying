@@ -101,6 +101,9 @@
       options: [['low', '性能'], ['balanced', '均衡'], ['high', '精细']] },
     { group: '外观', key: 'fluidFps', label: '流体帧率', value: '30', when: 'fluid',
       options: [['5', '5 FPS'], ['10', '10 FPS'], ['30', '30 FPS'], ['60', '60 FPS'], ['screen', '跟随屏幕']] },
+    { group: '外观', key: 'pageFps', label: '页面帧率', value: '60',
+      options: [['30', '30 FPS'], ['60', '60 FPS'], ['screen', '跟随屏幕']] },
+    { group: '外观', key: 'lowPower', label: '性能模式', value: true },
     { group: '外观', key: 'audioReactive', label: '跟随鼓点震动', value: false },
     { group: '字体', key: 'customFont', label: '使用自定义字体', value: false },
     { group: '字体', key: 'fontPreset', label: '字体预设', value: 'system',
@@ -1521,7 +1524,7 @@
   let lyricSettings, manualLyricRefresh;
   let page, launcher, view, snapshot, pageStyle, entryObserver, replacementOff;
   const lifetime = new AbortController();
-  let activity, frame, unwatchHost, lyricResize;
+  let activity, frame, unwatchHost, lyricResize, lastPagePaint = 0;
   let dirty = true, sampleAt = 0;
   let backdropIndex = 0, paletteImage, coverKey;
   let lyrics = [], lyricRequest, lyricTrackId, restartLyrics = false;
@@ -2048,7 +2051,7 @@
         { id: 'shadows', label: '阴影与辉光', keys: ['coverShadow', 'textShadow', 'textGlow'] },
       ] },
       { id: 'background', label: '背景效果', groups: [
-        { keys: ['background', 'motion', 'gradientDim', 'blur', 'blurDim', 'audioReactive'] },
+        { keys: ['background', 'motion', 'gradientDim', 'blur', 'blurDim', 'audioReactive', 'pageFps', 'lowPower'] },
         { id: 'fluid', label: '画质与性能', keys: ['fluidQuality', 'fluidFps'] },
       ] },
       { id: 'reading', label: '歌词与字体', groups: [
@@ -2515,6 +2518,7 @@
 
   function applyPreferences(changed) {
     page.dataset.background = preferences.background;
+    page.dataset.lowPower = String(preferences.lowPower);
     page.dataset.motion = String(preferences.motion);
     page.dataset.scrollbar = String(preferences.scrollbar);
     if (!preferences.scrollbar) clearLyricScrollIndicator();
@@ -2526,7 +2530,7 @@
     page.dataset.originalBold = String(preferences.originalBold);
     page.dataset.lyricFade = String(preferences.lyricFade);
     page.dataset.lyricScale = String(preferences.lyricScale && !reducedMotion.matches);
-    page.dataset.lyricBlur = String(preferences.lyricBlur && !reducedMotion.matches);
+    page.dataset.lyricBlur = String(preferences.lyricBlur && !preferences.lowPower && !reducedMotion.matches);
     view.fluid.hidden = !['fluid', 'fluid-static'].includes(preferences.background);
     applyFontFamilies();
     fluidRenderer.invalidate();
@@ -5276,6 +5280,14 @@
       frame = requestAnimationFrame(tick);
       return;
     }
+    // Cap the whole page loop. Lyrics, progress and the fluid all repaint from
+    // here, so a weak GPU benefits from fewer frames more than from smoother ones.
+    const pageFps = preferences.pageFps === 'screen' ? 0 : Number(preferences.pageFps);
+    if (pageFps && time - lastPagePaint < 1000 / pageFps - 1) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
+    lastPagePaint = time;
     if (dirty || time >= sampleAt) {
       dirty = false;
       sampleAt = time + (snapshot?.confirmedPosition ? 400 : 150);
