@@ -69,7 +69,7 @@ const oldForms="䀋萬與兩竝乘亂龜豫爭亙亞佛假會傳體餘倂侠價�
  let nativeFetch=null;
  function endpoint(value){
   const url=new URL(value);
-  const allowed=(url.hostname==='c.y.qq.com'&&['/soso/fcgi-bin/client_search_cp','/lyric/fcgi-bin/fcg_query_lyric_new.fcg'].includes(url.pathname))||
+  const allowed=(url.hostname==='c.y.qq.com'&&['/soso/fcgi-bin/client_search_cp','/splcloud/fcgi-bin/smartbox_new.fcg','/lyric/fcgi-bin/fcg_query_lyric_new.fcg'].includes(url.pathname))||
    (url.hostname==='u.y.qq.com'&&url.pathname==='/cgi-bin/musicu.fcg');
   if(url.protocol!=='https:'||url.username||url.password||url.port||!allowed)throw Error('Unsupported lyric endpoint');
   return url;
@@ -127,23 +127,46 @@ const oldForms="䀋萬與兩竝乘亂龜豫爭亙亞佛假會傳體餘倂侠價�
   });
  }
  function createClient(request=requestPublicJSON){
+  function candidate(s){
+   return {
+    mid:String(s.songmid||s.mid||''),id:String(s.songid||s.id||''),title:s.songname||s.title||'',
+    artist:(s.singer||[]).map(a=>a.name).filter(Boolean).join(' / '),
+    album:s.albumname||s.album?.name||'',durationMs:Number(s.interval||0)*1000,
+   };
+  }
+  async function musicu(module,method,param,signal){
+   const data={comm:{ct:24,cv:0,platform:'yqq.json'},req_0:{module,method,param}};
+   return request('https://u.y.qq.com/cgi-bin/musicu.fcg?format=jsonp&data='+encodeURIComponent(JSON.stringify(data)),signal);
+  }
   async function search(query,signal){
    const url=new URL('https://c.y.qq.com/soso/fcgi-bin/client_search_cp');
    url.search=new URLSearchParams({format:'jsonp',w:query,p:'1',n:'30'}).toString();
    const data=await request(url.href,signal);
    if(data?.code!==0)return [];
-   return (data.data?.song?.list||[]).map(s=>({
-    mid:String(s.songmid||s.mid||''),id:String(s.songid||s.id||''),title:s.songname||s.title||'',
-    artist:(s.singer||[]).map(a=>a.name).filter(Boolean).join(' / '),
-    album:s.albumname||s.album?.name||'',durationMs:Number(s.interval||0)*1000,
-   })).filter(s=>s.mid||/^\d+$/.test(s.id));
+   return (data.data?.song?.list||[]).map(candidate).filter(s=>s.mid||/^\d+$/.test(s.id));
+  }
+  async function suggestions(title,signal){
+   const url=new URL('https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg');
+   url.search=new URLSearchParams({format:'jsonp',key:title}).toString();
+   const data=await request(url.href,signal);
+   const items=data?.data?.song?.itemlist;
+   if(data?.code!==0||!Array.isArray(items)||signal.aborted)return [];
+   // Suggestions can name only the guest singer. Verify the full credits and duration.
+   const matches=items.filter(s=>/^\d+$/.test(s?.id)&&metadataSimilarity(title,s.name)===1).slice(0,3);
+   const details=await Promise.all(matches.map(async item=>{
+    const result=await musicu('music.pf_song_detail_svr','get_song_detail_yqq',{song_id:Number(item.id)},signal).catch(()=>null);
+    const s=result?.req_0?.data?.track_info;
+    if(result?.code===0&&result.req_0?.code===0&&String(s?.id)===String(item.id)&&
+       (!item.mid||s.mid===item.mid)&&Array.isArray(s.singer))return candidate(s);
+   }));
+   return details.filter(Boolean);
   }
   async function lyrics(item,signal){
    try{
     if(/^\d+$/.test(item.id)){
-     const data={comm:{ct:24,cv:0,platform:'yqq.json'},req_0:{module:'music.musichallSong.PlayLyricInfo',method:'GetPlayLyricInfo',param:{songMID:item.mid,songID:Number(item.id),crypt:1,qrc:1,roma:1,trans:1}}};
-     const url='https://u.y.qq.com/cgi-bin/musicu.fcg?format=jsonp&data='+encodeURIComponent(JSON.stringify(data));
-     const response=await request(url,signal),p=response?.req_0?.data;
+     const response=await musicu('music.musichallSong.PlayLyricInfo','GetPlayLyricInfo',
+      {songMID:item.mid,songID:Number(item.id),crypt:1,qrc:1,roma:1,trans:1},signal);
+     const p=response?.req_0?.data;
      if(response?.code===0&&response.req_0.code===0&&String(p?.songID)===item.id&&p.lyric){
       const decode=async raw=>{
        if(!raw||typeof raw!=='string')return '';
@@ -165,7 +188,7 @@ const oldForms="䀋萬與兩竝乘亂龜豫爭亙亞佛假會傳體餘倂侠價�
    if(p?.code!==0||!p.lyric||!/^\[\d+:\d+(?:\.\d+)?\]/m.test(p.lyric))return null;
    return {content:p.lyric,format:'lrc',translation:p.trans||'',romanization:'',candidate:item,url:'https://y.qq.com/n/ryqq/songDetail/'+encodeURIComponent(item.mid)};
   }
-  async function fetchLyrics(track,parentSignal){
+  async function fetchLyrics(track,parentSignal,acceptQrc){
    if(!track?.title||!track.artist||parentSignal?.aborted)return null;
    const controller=new AbortController(),cancel=()=>controller.abort();
    parentSignal?.addEventListener('abort',cancel,{once:true});
@@ -174,14 +197,21 @@ const oldForms="䀋萬與兩竝乘亂龜豫爭亙亞佛假會傳體餘倂侠價�
    const available=()=>parentSignal?.aborted?null:fallback;
    try{
     const seen=new Set();
-    for(const query of [[track.title,track.artist,track.album].filter(Boolean).join(' '),track.title]){
+    const title=metadataForms(track.title).pop()||track.title;
+    const full=()=>search([track.title,track.artist,track.album].filter(Boolean).join(' '),controller.signal);
+    const byTitle=()=>suggestions(title,controller.signal);
+    const lookups=title!==track.title?[byTitle,full]:[full,byTitle];
+    for(const lookup of [...lookups,()=>search(title,controller.signal)]){
      if(controller.signal.aborted)return available();
-     let items;try{items=await search(query,controller.signal)}catch{if(controller.signal.aborted)return available();continue}
+     let items;try{items=await lookup()}catch{if(controller.signal.aborted)return available();continue}
      for(const item of rankCandidates(items,track).slice(0,3)){
       const key=item.mid||item.id;if(seen.has(key))continue;seen.add(key);
       try{
        const p=await lyrics(item,controller.signal);
-       if(p&&!controller.signal.aborted){if(p.format==='qrc')return p;fallback=fallback||p}
+       if(p&&!controller.signal.aborted){
+        if(p.format==='qrc'&&(!acceptQrc||acceptQrc(p)))return p;
+        fallback=fallback||p;
+       }
       }catch{if(controller.signal.aborted)return available()}
      }
     }

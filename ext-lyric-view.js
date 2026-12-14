@@ -20,6 +20,7 @@ window.AppleNowPlayingExtView = class {
 
   configure(prefs, reduced) {
     const p = this.player;
+    this.settled = false;
     p.setEnableBlur(!reduced && prefs.lyricBlur);
     if (p.getEnableScale() !== (!reduced && prefs.lyricScale)) p.setEnableScale(!reduced && prefs.lyricScale);
     this.reduced = reduced;
@@ -165,6 +166,12 @@ window.AppleNowPlayingExtView = class {
     if (!this.ensureLayout()) return;
     const ms = Math.max(0, Math.round(timeMs));
     const delta = this.lastFrame === undefined ? 0 : Math.max(0, now - this.lastFrame);
+    this.lastFrame = now;
+    // Allow a final frame for paused animation effects after a seek or layout change.
+    const still = !seek && rate === 0 && this.rate === 0 && ms === this.lastTime &&
+      !p.isManualScrolling && !p.movingLines.size && p.bottomLine.lineTransforms.posY.idle;
+    if (still && this.settled) return;
+    this.settled = still;
     const discontinuity = seek || this.lastTime === undefined ||
       Math.abs(ms - this.lastTime - delta * (this.rate || 0)) > 180;
     const transportChanged = this.rate !== rate;
@@ -174,7 +181,6 @@ window.AppleNowPlayingExtView = class {
     if (this.reduced && this.hotIndex !== p.scrollToIndex) p.calcLayout(true);
     this.hotIndex = p.scrollToIndex;
     p.update(Math.min(delta, 64));
-    this.lastFrame = now;
     this.lastTime = ms;
     this.syncReleases(ms, rate, discontinuity);
     for (const index of p.bufferedLines) {

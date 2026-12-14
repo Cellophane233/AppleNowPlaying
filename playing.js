@@ -22,6 +22,13 @@
     screen: '<path d="M14 3h7v7m0-7-7 7m-4 11H3v-7m0 7 7-7"/>',
     screenIn: '<path d="M20 10h-6V4m0 6 7-7M4 14h6v6m-7 1 7-7"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    layout: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 4v16"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-5 3 3 5-6 4 5"/>',
+    motion: '<path d="M3 12h3l3-8 5 16 3-8h4"/>',
+    timing: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    experiment: '<path d="M9 3h6m-5 0v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M7 14h10"/>',
+    reset: '<path d="M4 5v6h6M4 11a8 8 0 1 1 2 7"/>',
+    chevron: '<path d="m9 6 6 6-6 6"/>',
   };
 
   function icon(name) {
@@ -43,10 +50,7 @@
   const number = (value) => value == null || value === '' || !Number.isFinite(Number(value)) ? undefined : Number(value);
   const FONT_SIZE_STOPS = Object.freeze([.42, .56, .70, .84, .98, 1.12, 1.26]);
   const FONT_SIZE_BASE = Object.freeze({ width: 3.15, height: 5.2 });
-  const fontSizeScale = (value) => FONT_SIZE_STOPS[
-    clamp(Math.round(number(value) ?? 0), 0, FONT_SIZE_STOPS.length - 1)
-  ];
-  const lyricSpringSettings = Object.freeze({ duration: 560, dampingRatio: .83 });
+  const sizeSlider = { group: '歌词', min: 0, max: FONT_SIZE_STOPS.length - 1, step: 1 };
   const panelSpringSettings = Object.freeze({ duration: 520, dampingRatio: .78 });
   const lyricPanelFadeSettings = Object.freeze({ outDuration: 200, inDuration: 180, slideInDelay: 90 });
   const pageTransitionSettings = Object.freeze({
@@ -71,15 +75,14 @@
     { group: '歌词', key: 'lyricFade', label: '歌词渐隐', value: true },
     { group: '歌词', key: 'lyricScale', label: '歌词缩放', value: true },
     { group: '歌词', key: 'lyricBlur', label: '歌词模糊', value: true },
-    { group: '歌词', key: 'fontSize', label: '原文字号', value: 3,
-      min: 0, max: 6, step: 1 },
-    { group: '歌词', key: 'translationSize', label: '译文相对字号', value: 64, min: 40, max: 100, step: 2 },
-    { group: '歌词', key: 'romanSize', label: '罗马音相对字号', value: 64, min: 40, max: 100, step: 2 },
-    { group: '歌词', key: 'backgroundVocalSize', label: '背景歌词大小', value: 50, min: 30, max: 100, step: 2 },
-    { group: '歌词', key: 'duetSize', label: '对唱歌词大小', value: 75, min: 30, max: 100, step: 2 },
+    { ...sizeSlider, key: 'fontSize', label: '原文字号', value: 3, sizeVar: 'font-size' },
+    { ...sizeSlider, key: 'translationSize', label: '译文字号', value: 1, sizeVar: 'translation-size' },
+    { ...sizeSlider, key: 'romanSize', label: '罗马音字号', value: 1, sizeVar: 'roman-size' },
+    { ...sizeSlider, key: 'backgroundVocalSize', label: '背景歌词字号', value: 0, sizeVar: 'background-vocal-size' },
+    { ...sizeSlider, key: 'duetSize', label: '对唱歌词字号', value: 2, sizeVar: 'duet-size' },
     { group: '歌词', key: 'alignment', label: '当前行位置', value: 'middle',
       options: [['upper', '靠上'], ['middle', '居中']] },
-    { group: '歌词', key: 'scrollbar', label: '手动滚动时显示歌词滚动条', value: true },
+    { group: '歌词', key: 'scrollbar', label: '手动浏览时显示滚动条', value: true },
     { group: '歌词', key: 'lyricLift', label: '歌词上浮', value: true },
     { group: '歌词', key: 'scrollStyle', label: '滚动方式', value: 'spring',
       options: [['normal', '平滑移动'], ['spring', '轻微回弹'], ['stagger', '逐行错开']] },
@@ -91,9 +94,9 @@
     { group: '外观', key: 'background', label: '背景', value: 'fluid',
       options: [['gradient', '渐变'], ['blur', '模糊封面'], ['solid', '纯色'], ['fluid', '流体'], ['fluid-static', '静态流体']] },
     { group: '外观', key: 'motion', label: '背景缓慢漂移', value: true, when: 'gradient' },
-    { group: '外观', key: 'gradientDim', label: '渐变暗化', value: 0, min: 0, max: 60, step: 2, when: 'gradient' },
-    { group: '外观', key: 'blur', label: '封面模糊', value: 60, min: 10, max: 100, step: 2, when: 'blur' },
-    { group: '外观', key: 'blurDim', label: '模糊背景暗化', value: 30, min: 0, max: 60, step: 2, when: 'blur' },
+    { group: '外观', key: 'gradientDim', label: '背景暗化', value: 0, min: 0, max: 60, step: 2, unit: '%', when: 'gradient' },
+    { group: '外观', key: 'blur', label: '模糊半径', value: 60, min: 10, max: 100, step: 2, unit: 'px', when: 'blur' },
+    { group: '外观', key: 'blurDim', label: '背景暗化', value: 30, min: 0, max: 60, step: 2, unit: '%', when: 'blur' },
     { group: '外观', key: 'coverShadow', label: '封面阴影', value: true },
     { group: '外观', key: 'textShadow', label: '文字阴影', value: true },
     { group: '外观', key: 'textGlow', label: '文字辉光', value: true },
@@ -101,7 +104,7 @@
       options: [['low', '性能'], ['balanced', '均衡'], ['high', '精细']] },
     { group: '外观', key: 'fluidFps', label: '流体帧率', value: '30', when: 'fluid',
       options: [['5', '5 FPS'], ['10', '10 FPS'], ['30', '30 FPS'], ['60', '60 FPS'], ['screen', '跟随屏幕']] },
-    { group: '外观', key: 'audioReactive', label: '跟随鼓点震动', value: false },
+    { group: '外观', key: 'audioReactive', label: '背景随音乐律动', value: false, when: ['gradient', 'blur', 'fluid'] },
     { group: '字体', key: 'customFont', label: '使用自定义字体', value: false },
     { group: '字体', key: 'fontPreset', label: '字体预设', value: 'system',
       options: [['system', '默认'], ['misans', 'MiSans'], ['source-sans', '思源黑体'], ['source-serif', '思源宋体'],
@@ -158,44 +161,34 @@
         return Math.round(clamp(position * 6 / (legacySizes.length - 1), definition.min, definition.max));
       }
     }
-    return clamp(number(value) ?? definition.value, definition.min, definition.max);
+    const bounded = clamp(number(value) ?? definition.value, definition.min, definition.max);
+    return definition.sizeVar ? Math.round(bounded) : bounded;
   }
 
   const savedPreferences = storedObject(preferencesKey);
   const hasLegacyLyricMotion = ['wordMotion', 'fillStyle', 'longNote'].some(key => key in savedPreferences);
-  const hasLegacyFontSize = typeof savedPreferences.fontSize === 'string';
-  let hasLegacyVocalSizes = false;
-  try {
-    hasLegacyVocalSizes = !localStorage.getItem(vocalSizePercentKey);
-    if (hasLegacyVocalSizes) {
-      // Old builds stored px in 12–72; this build stores a percentage of the main
-      // lyric size. Scale by 50/24 so the old defaults (24/36 px) land exactly on
-      // the new ones (50/75 %), leave the definition default alone when the user
-      // never saved a value, and treat anything that would overflow 100 as a
-      // percentage from an intermediate build instead of scaling it twice.
-      const migrateVocalSize = value => {
-        const legacy = number(value);
-        if (legacy === undefined) return undefined;
-        const scaled = Math.round(clamp(legacy, 12, 72) * 50 / 24);
-        return scaled > 100 ? Math.round(clamp(legacy, 30, 100)) : scaled;
-      };
-      const backgroundVocal = migrateVocalSize(savedPreferences.backgroundVocalSize);
-      const duet = migrateVocalSize(savedPreferences.duetSize);
-      if (backgroundVocal !== undefined) savedPreferences.backgroundVocalSize = backgroundVocal;
-      if (duet !== undefined) savedPreferences.duetSize = duet;
-      localStorage.setItem(vocalSizePercentKey, '1');
-    }
-  } catch (_) {
-    hasLegacyVocalSizes = false;
-  }
   if (typeof savedPreferences.lyricLift !== 'boolean') {
     if (savedPreferences.wordMotion === 'none') savedPreferences.lyricLift = false;
     if (['word', 'character', 'slide'].includes(savedPreferences.wordMotion)) savedPreferences.lyricLift = true;
   }
   const preferences = Object.fromEntries(settingDefinitions.map(definition =>
     [definition.key, settingValue(definition, savedPreferences[definition.key])]));
+  // Legacy percentages (30–100) and older vocal pixels (12–72) never overlap the seven stops.
+  const vocalPixels = !storedValue(vocalSizePercentKey);
+  let sizesChanged = savedPreferences.fontSize !== preferences.fontSize;
+  for (const { key, sizeVar, max } of settingDefinitions) {
+    if (!sizeVar || key === 'fontSize') continue;
+    const old = number(savedPreferences[key]);
+    if (old === undefined || old <= max) continue;
+    const vocal = key === 'backgroundVocalSize' || key === 'duetSize';
+    const percent = vocal && vocalPixels && old <= 48 ? Math.round(old * 50 / 24) : old;
+    const target = FONT_SIZE_STOPS[preferences.fontSize] * clamp(percent, vocal ? 30 : 40, 100) / 100;
+    preferences[key] = FONT_SIZE_STOPS.reduce((best, scale, index) =>
+      Math.abs(scale - target) <= Math.abs(FONT_SIZE_STOPS[best] - target) ? index : best, 0);
+    sizesChanged = true;
+  }
   const songOffsets = storedObject(offsetsKey);
-  if (hasLegacyLyricMotion || hasLegacyFontSize || hasLegacyVocalSizes || 'scheme' in savedPreferences || savedPreferences.background === 'none' ||
+  if (hasLegacyLyricMotion || sizesChanged || 'scheme' in savedPreferences || savedPreferences.background === 'none' ||
       'backingSize' in savedPreferences || 'blankBlur' in savedPreferences || 'blankDim' in savedPreferences) {
     saveObject(preferencesKey, preferences);
   }
@@ -210,8 +203,7 @@
     }
   }
 
-  // Both lyrics and queue use measured row heights. DOM stays bounded while
-  // their complete source data and stable scroll anchors remain available.
+  // Keep the visible queue anchored while measured row heights replace estimates.
   class AppleNowPlayingViewportList {
     constructor(scroller, content, createRow, estimate) {
       this.scroller = scroller;
@@ -226,8 +218,6 @@
       this.nodes = new Map();
       this.range = '';
       this.tops = [0];
-      this.padding = 0;
-      this.bottomPadding = 0;
       this.pinned = [];
     }
 
@@ -249,12 +239,7 @@
         if (changed) {
           this.layout();
           this.restore(anchor);
-          if (this.scrollMotion) {
-            const { index, align } = this.scrollMotion;
-            this.scrollTo(index, align, true);
-          }
           this.render();
-          this.afterMeasure?.();
         }
       });
       for (const node of this.nodes.values()) this.observer.observe(node);
@@ -263,19 +248,16 @@
     }
 
     disconnect() {
-      this.stopScroll();
       this.observer?.disconnect();
       this.observer = undefined;
     }
 
-    set(items, keyOf, resetHeights = false) {
+    set(items, keyOf) {
       const focused = [...this.nodes].find(([, node]) => node.contains(document.activeElement));
       const focusKey = focused ? this.keys[focused[0]] : undefined;
-      if (resetHeights) this.heights.clear();
       for (const node of this.nodes.values()) this.observer?.unobserve(node);
       this.nodes.clear();
       this.content.replaceChildren();
-      this.stopScroll();
       this.items = items;
       this.keys = items.map(keyOf);
       this.indices = new Map(this.keys.map((key, index) => [key, index]));
@@ -294,11 +276,11 @@
 
     layout() {
       this.range = '';
-      this.tops = [this.padding];
+      this.tops = [0];
       for (let index = 0; index < this.items.length; index++) {
         this.tops.push(this.tops[index] + (this.heights.get(this.keys[index]) || this.estimate(this.items[index])));
       }
-      this.content.style.height = (this.tops[this.items.length] + this.bottomPadding) + 'px';
+      this.content.style.height = this.tops[this.items.length] + 'px';
       for (const [index, node] of this.nodes) node.style.top = this.tops[index] + 'px';
     }
 
@@ -325,7 +307,7 @@
     render() {
       if (!this.items.length) return;
       const top = this.scroller.scrollTop;
-      const height = this.height || this.scroller.clientHeight || 600;
+      const height = this.scroller.clientHeight || 600;
       const start = this.indexAt(Math.max(0, top - height));
       const end = this.indexAt(top + height * 2);
       const range = [start, end, ...this.pinned].join(',');
@@ -352,118 +334,12 @@
       }
     }
 
-    stopScroll() {
-      if (!this.scrollMotion) return;
-      this.scrollMotion.animation?.cancel();
-      if (this.scrollMotion.column) this.content.style.removeProperty('transform');
-      for (const node of this.nodes.values()) node.style.removeProperty('transform');
-      this.scrollMotion = undefined;
-    }
-
-    scrollTo(index, align, smooth) {
+    scrollTo(index, align) {
       if (index < 0 || index >= this.items.length) return;
       this.pinned = [...new Set([...this.pinned, index])].slice(-12);
-      const from = this.scroller.scrollTop;
-      const target = this.targetTop(index, align);
-      const mode = this.scrollMode?.();
-      if (!mode || !smooth || reducedMotion.matches || Math.abs(target - from) > this.scroller.clientHeight) {
-        this.stopScroll();
-        this.scroller.scrollTop = target;
-        this.render();
-        return;
-      }
-      // Commit the new layout once. Carry each row's onscreen displacement
-      // and velocity across handoffs, including a second line before settling.
-      const previous = this.scrollMotion;
-      this.scroller.scrollTop = target;
-      const delta = this.scroller.scrollTop - from;
-      if (Math.abs(delta) < .5) return;
-      this.render();
-      if (mode === 'normal') {
-        const offset = (previous?.column?.offset || 0) + delta;
-        const frequency = 10.5;
-        const direction = -Math.sign(offset);
-        const velocity = direction * clamp(direction * (previous?.column?.velocity || 0), 0, frequency * Math.abs(offset));
-        this.stopScroll();
-        this.content.style.transform = 'translateY(' + offset.toFixed(2) + 'px)';
-        this.scrollMotion = { column: { offset, velocity }, last: performance.now(), index, align, frequency };
-        return;
-      }
-      if (mode === 'spring') {
-        const carried = previous ? new DOMMatrix(getComputedStyle(this.content).transform).m42 : 0;
-        const velocity = springVelocity(previous);
-        this.stopScroll();
-        const { duration, dampingRatio } = lyricSpringSettings;
-        const positions = springPositions(carried + delta, velocity, duration, dampingRatio);
-        const animation = this.content.animate(positions.map(y => ({ transform: 'translate3d(0,' + y + 'px,0)' })), {
-          duration, fill: 'backwards',
-        });
-        const motion = this.scrollMotion = { animation, positions, duration, index, align };
-        animation.finished.then(() => {
-          if (this.scrollMotion === motion) this.stopScroll();
-        }, () => {});
-        return;
-      }
-      const now = performance.now();
-      const direction = Math.sign(delta);
-      const first = this.indexAt(direction > 0 ? from : from + this.scroller.clientHeight);
-      const gap = Math.abs(this.items[index].time - (this.items[index - direction]?.time ?? 0));
-      const slow = clamp((gap - 700) / 2400, 0, 1);
-      const frequency = Math.sqrt(172 - 66 * slow);
-      const rows = new Map();
-      for (const [i, node] of this.nodes) {
-        const old = previous?.rows.get(i);
-        const offset = (old?.offset || 0) + delta;
-        const velocity = old?.velocity || 0;
-        const delay = Math.min(5, Math.max(0, (i - first) * direction)) * 36;
-        rows.set(i, { offset, velocity, delay });
-        node.style.transform = 'translateY(' + offset.toFixed(2) + 'px)';
-      }
-      this.scrollMotion = { rows, last: now, index, align, frequency, damping: .87 };
-    }
-
-    targetTop(index, align) {
       const height = this.heights.get(this.keys[index]) || this.estimate(this.items[index]);
-      return Math.max(0, this.tops[index] + height / 2 - this.scroller.clientHeight * align);
-    }
-
-    step(time) {
-      const motion = this.scrollMotion;
-      if (!motion || motion.animation) return;
-      const elapsed = Math.max(0, time - motion.last);
-      motion.last = Math.max(time, motion.last);
-      if (motion.column) {
-        const { column, frequency } = motion;
-        const dt = elapsed / 1000;
-        // Advance the actual position and velocity, including retargets mid-flight.
-        const slope = column.velocity + frequency * column.offset;
-        const envelope = Math.exp(-frequency * dt);
-        column.offset = envelope * (column.offset + slope * dt);
-        column.velocity = envelope * (column.velocity - frequency * slope * dt);
-        if (Math.abs(column.offset) < .12 && Math.abs(column.velocity) < 2) this.stopScroll();
-        else this.content.style.transform = 'translateY(' + column.offset.toFixed(2) + 'px)';
-        return;
-      }
-      const decay = motion.frequency * motion.damping;
-      const angular = motion.frequency * Math.sqrt(1 - motion.damping ** 2);
-      for (const [index, row] of motion.rows) {
-        const node = this.nodes.get(index);
-        if (!node) { motion.rows.delete(index); continue; }
-        const dt = Math.max(0, elapsed - row.delay) / 1000;
-        row.delay = Math.max(0, row.delay - elapsed);
-        if (!dt) continue;
-        const start = row.offset;
-        const envelope = Math.exp(-decay * dt);
-        const sineTerm = (row.velocity + decay * start) / angular;
-        const angle = angular * dt, cosine = Math.cos(angle), sine = Math.sin(angle);
-        row.offset = envelope * (start * cosine + sineTerm * sine);
-        row.velocity = -decay * row.offset + envelope * angular * (sineTerm * cosine - start * sine);
-        if (Math.abs(row.offset) < .12 && Math.abs(row.velocity) < 2) {
-          node.style.removeProperty('transform');
-          motion.rows.delete(index);
-        } else node.style.transform = 'translateY(' + row.offset.toFixed(2) + 'px)';
-      }
-      if (!motion.rows.size) this.scrollMotion = undefined;
+      this.scroller.scrollTop = Math.max(0, this.tops[index] + height / 2 - this.scroller.clientHeight * align);
+      this.render();
     }
   }
 
@@ -520,11 +396,13 @@
         const tile = document.createElement('canvas');
         tile.width = tile.height = 144;
         const ctx = tile.getContext('2d');
-        const gradient = ctx.createRadialGradient(72, 72, 0, 72, 72, 72);
+        const gradient = ctx.createRadialGradient(72, 72, 0, 72, 72, 66);
         gradient.addColorStop(0, color);
         gradient.addColorStop(.32, color);
         gradient.addColorStop(1, 'transparent');
         ctx.fillStyle = gradient;
+        // Soften the reusable stamps once; blurring the clipped canvas tints its edges in CEF.
+        ctx.filter = 'blur(2px)';
         ctx.fillRect(0, 0, 144, 144);
         return tile;
       });
@@ -552,7 +430,8 @@
       const fps = preferences.fluidFps === 'screen' ? 0 : Number(preferences.fluidFps);
       if (!this.dirty && (!moving || (fps && time + .5 < this.nextFrame))) return;
       const interval = fps ? 1000 / fps : 0;
-      this.nextFrame = interval && this.nextFrame > time - interval ? this.nextFrame + interval : time + interval;
+      this.nextFrame = !this.dirty && interval && this.nextFrame > time - interval
+        ? this.nextFrame + interval : time + interval;
       const edge = { low: 288, balanced: 448, high: 640 }[preferences.fluidQuality];
       const ratio = innerWidth / Math.max(1, innerHeight);
       const width = ratio >= 1 ? edge : Math.round(edge * ratio);
@@ -602,7 +481,7 @@
 
   function makeHost() {
     let runtime, root, store, watchedStore, storeOff;
-    let progressStream, progressSubscription, latestProgress, progressReceipt = 0;
+    let progressStream, progressOff, latestProgress, progressReceipt = 0;
     let changeListener, progressListener;
     let seekSequence = 0;
 
@@ -681,22 +560,40 @@
       return String(playing.resourceTrackId || getTrack(playing).id || '');
     }
 
+    // Optional module exports can change type or reject calls in another client build.
+    function optional(source, key, ...args) {
+      try {
+        if (typeof source?.[key] === 'function') return source[key](...args);
+      } catch (_) { /* Keep using the remaining host capabilities. */ }
+    }
+
+    function playerState(source) {
+      const state = optional(source, 'getState');
+      if (state?.playing && typeof state.playing === 'object' && !Array.isArray(state.playing)) return state;
+    }
+
+    function subscribe(source, listener) {
+      const subscription = optional(source, 'subscribe', listener);
+      if (typeof subscription === 'function') return () => invoke('unsubscribe', subscription);
+      if (typeof subscription?.unsubscribe === 'function') return () => optional(subscription, 'unsubscribe');
+    }
+
     function syncSubscriptions(currentStore, stream) {
       if (!changeListener) return;
       if (currentStore !== watchedStore) {
         storeOff?.();
         watchedStore = currentStore;
         latestProgress = undefined;
-        storeOff = currentStore?.subscribe?.(changeListener);
+        storeOff = subscribe(currentStore, changeListener);
       }
       if (stream === progressStream) return;
-      progressSubscription?.unsubscribe();
+      progressOff?.();
       progressStream = stream;
       latestProgress = undefined;
       // Use the host's shared progress observable without replacing native callbacks.
-      progressSubscription = stream?.subscribe?.(event => {
-        if (number(event?.current) === undefined) return;
-        const id = watchedStore?.getState()?.playing?.playId;
+      progressOff = subscribe(stream, event => {
+        if (stream !== progressStream || number(event?.current) === undefined) return;
+        const id = playerState(watchedStore)?.playing.playId;
         if (!id || String(id) !== String(event.playId)) return;
         latestProgress = event;
         progressListener?.(event, ++progressReceipt);
@@ -707,8 +604,8 @@
       const currentStore = findStore();
       const cache = modules();
       const audio = cache?.[148]?.exports;
-      syncSubscriptions(currentStore, audio?.e);
-      const state = currentStore?.getState();
+      const state = playerState(currentStore);
+      syncSubscriptions(currentStore, state && typeof audio?.e?.subscribe === 'function' ? audio.e : undefined);
       const playing = state?.playing || {};
       const track = getTrack(playing);
       const id = getId(playing);
@@ -716,7 +613,7 @@
       const sessionTrack = hostPlayId.split('_')[0];
       const playId = [id, String(track.id || ''), String(playing.onlineResourceId || '')].includes(sessionTrack) ? hostPlayId : '';
       const restoredPosition = number(playing.restoreResource?.current);
-      const lastAudioProgress = typeof audio?.b === 'function' ? audio.b() : undefined;
+      const lastAudioProgress = optional(audio, 'b');
       const audioProgress = [latestProgress, lastAudioProgress].find(event => playId && String(event?.playId) === playId);
       const nativePosition = number(audioProgress?.current);
       const playButton = control('play');
@@ -731,7 +628,7 @@
       const sliderMax = number(slider?.max || slider?.getAttribute('aria-valuemax'));
       const sliderValue = sliderMax > 0 ? number(slider?.value ?? slider?.getAttribute('aria-valuenow')) : undefined;
       const duration = id ? Math.max(0, number(playing.resourceDuration) || sliderMax || 0) : 0;
-      const sample = number(cache?.[109]?.exports?.b?.getValue?.()) ?? sliderValue;
+      const sample = number(optional(cache?.[109]?.exports?.b, 'getValue')) ?? sliderValue;
       const isPlaying = !!id && (typeof playing.playingState === 'number' ? playing.playingState === 2 :
         playButton?.classList.contains('play-pause-btn') || /pause|暂停/i.test(playLabel));
       // While paused the restore record may be the only authoritative position.
@@ -747,17 +644,19 @@
       const player = cache?.[4]?.exports?.AudioPlayer;
       const audioAvailable = typeof cache?.[148]?.exports?.a?.subscribe === 'function' &&
         typeof player?.subscribeAudioData === 'function' && typeof player?.setAudioDataEnableState === 'function';
-      const quality = id && number(playing.resourcePlayingQuality) !== undefined ? cache?.[41]?.exports?.e?.(playing.resourcePlayingQuality) : undefined;
+      const quality = id && number(playing.resourcePlayingQuality) !== undefined ?
+        optional(cache?.[41]?.exports, 'e', playing.resourcePlayingQuality) : undefined;
+      const qualityLabel = quality?.tagName || quality?.label;
       const currentEntry = playing.curPlaying || {};
       return {
-        id, playId, duration, position,
+        id, playId, duration, position, ready: !!state,
         audioReceipt: !usingRestore && audioProgress && audioProgress === latestProgress ? progressReceipt : 0,
-        hasAudioStream: !!playId && typeof audio?.e?.subscribe === 'function' && !usingRestore,
+        hasAudioStream: !!playId && !!progressOff && !usingRestore,
         songId: isSong && /^\d+$/.test(songId) ? songId : '',
         track, artistItems: playing.resourceArtists || track.artists || track.ar || [],
         albumItem: track.album || track.al || {},
         aliases: track.alias || [], translatedNames: track.transNames || track.tns || [],
-        quality: quality?.tagName || quality?.label || '',
+        quality: typeof qualityLabel === 'string' ? qualityLabel : '',
         queueSource: currentEntry.text || currentEntry.fromInfo?.sourceData?.name || '',
         queueSourceHref: currentEntry.href || '',
         confirmedPosition: restoredPosition !== undefined || nativePosition !== undefined,
@@ -800,7 +699,7 @@
     }
 
     function orderedQueue() {
-      const list = findStore()?.getState()?.playingList?.curPlayingList;
+      const list = playerState(findStore())?.playingList?.curPlayingList;
       return Array.isArray(list) ? list.map((entry, index) => ({ entry, index })).filter(item => item.entry)
         .sort((a, b) => (number(a.entry.displayOrder) ?? a.index) - (number(b.entry.displayOrder) ?? b.index))
         .map(item => item.entry) : [];
@@ -833,14 +732,23 @@
 
     return {
       read,
-      trackId: () => getId(findStore()?.getState()?.playing || {}),
+      ready: () => !!playerState(findStore()),
+      trackId: () => getId(playerState(findStore())?.playing || {}),
+      onTrackChange(id, callback) {
+        const store = findStore();
+        return subscribe(store, () => {
+          if (getId(playerState(store)?.playing || {}) !== id) callback();
+        });
+      },
       coverEntry: () => control('cover'),
       replacePage(enabled, onOpen) {
         // Verified native module 29/62: every vinyl helper enters this state stream.
         const native = modules()?.[29]?.exports;
         const stream = native?.d, states = native?.a;
         if (typeof stream?.next !== 'function' || typeof stream?.getValue !== 'function' ||
-            states?.opening !== 'opening' || states?.closed !== 'closed') return;
+            states?.opening !== 'opening' || states?.closed !== 'closed' || !playerState(findStore())) return;
+        const initial = optional(stream, 'getValue');
+        if (initial == null) return;
         const original = stream.next;
         const descriptor = Object.getOwnPropertyDescriptor(stream, 'next');
         let installed = true;
@@ -866,7 +774,7 @@
         try { stream.next = redirect; } catch (_) { return; }
         release.active = true;
         document.body.classList.add('apple-now-playing-replace-native');
-        if (stream.getValue() !== states.closed) {
+        if (initial !== states.closed) {
           original.call(stream, states.closed);
           queueMicrotask(() => { if (installed && enabled()) onOpen(); });
         }
@@ -878,8 +786,8 @@
         return () => {
           changeListener = progressListener = undefined;
           storeOff?.();
-          progressSubscription?.unsubscribe();
-          watchedStore = storeOff = progressStream = progressSubscription = latestProgress = undefined;
+          progressOff?.();
+          watchedStore = storeOff = progressStream = progressOff = latestProgress = undefined;
         };
       },
       click(name) {
@@ -912,7 +820,7 @@
         if (signal?.aborted) return Promise.reject(new Error('Cancelled'));
         const url = new URL(value);
         const allowed = url.hostname === 'c.y.qq.com' &&
-          ['/soso/fcgi-bin/client_search_cp', '/lyric/fcgi-bin/fcg_query_lyric_new.fcg'].includes(url.pathname) ||
+          ['/soso/fcgi-bin/client_search_cp', '/splcloud/fcgi-bin/smartbox_new.fcg', '/lyric/fcgi-bin/fcg_query_lyric_new.fcg'].includes(url.pathname) ||
           url.hostname === 'u.y.qq.com' && url.pathname === '/cgi-bin/musicu.fcg';
         if (url.protocol !== 'https:' || url.username || url.password || url.port || !allowed) return Promise.reject(new Error('Unsupported lyric endpoint'));
         const network = modules()?.[4]?.exports?.Network;
@@ -1523,11 +1431,11 @@
   const lifetime = new AbortController();
   let activity, frame, unwatchHost, lyricResize;
   let dirty = true, sampleAt = 0;
-  let backdropIndex = 0, paletteImage, coverKey;
+  let backdropIndex = 0, coverRequest;
   let lyrics = [], lyricRequest, lyricTrackId, restartLyrics = false;
   let lyricPrefetch, lyricPrefetchId, lyricPrefetchTask;
   let lyricFocus = -1, browseUntil = 0;
-  let tab = 'lyrics';
+  let tab = 'lyrics', beforeQueue;
   let queueReference, queueCurrent;
   let clock, displayed = 0, pendingSeek, deferredSeek, seekAlignment;
   let drag, dragEndTimer, pendingVolume, volumeGesture, volumeQueued, volumeTimer;
@@ -1538,7 +1446,7 @@
   let queueRows = [], metadataSignature = '';
   let details, detailRequest, detailTrackId;
   let previewPosition, copyMode = false, copyAnchor, rowMenuIndex = -1;
-  let previewView, previewRow, previewOptions;
+  let previewView, previewRow;
   let popupFocus, toastTimer, pageTransition, closing = false, nativeDialog, coverSaveRequest;
   let settingsOpen = false, settingsAnimation;
   let panelPositions = {}, controlsHidden = false, panelSlide, panelFade;
@@ -1628,7 +1536,11 @@
       <div class="apple-now-playing-right">
         <div class="apple-now-playing-panel-content">
         <div class="apple-now-playing-lyrics" tabindex="-1"><div class="apple-now-playing-amll-host" id="apple-now-playing-lyric-host"></div><div class="apple-now-playing-browse-rail" role="scrollbar" aria-label="浏览歌词" aria-orientation="vertical" aria-controls="apple-now-playing-lyric-host" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="-1"><i></i></div></div>
-        <div class="apple-now-playing-status" role="status"></div>
+        <div class="apple-now-playing-lyric-state">
+          <span class="apple-now-playing-status" role="status"></span>
+          <span class="apple-now-playing-status-song"></span>
+          <button type="button" data-action="retry-lyrics" hidden>重试</button>
+        </div>
         <div class="apple-now-playing-queue" aria-label="播放队列" tabindex="0" hidden>
           <div class="apple-now-playing-queue-header">
             <h2>播放队列</h2>
@@ -1656,23 +1568,22 @@
         <div class="apple-now-playing-settings-body">
         <nav class="apple-now-playing-settings-nav" role="tablist" aria-label="设置分类" aria-orientation="vertical"></nav>
         <div class="apple-now-playing-preferences">
-          <fieldset class="apple-now-playing-lyric-settings">
-            <legend>仅当前歌曲</legend>
-            <p class="apple-now-playing-setting-help">每次调整 0.1 秒，按当前歌曲保存。</p>
-            <div class="apple-now-playing-pref-row">
-              <span class="apple-now-playing-pref-caption">当前歌曲偏移</span>
-              <div class="apple-now-playing-offset" aria-label="当前歌曲歌词偏移">
-                <button type="button" data-action="offset-ahead" aria-label="歌词提前 100 毫秒">提前</button>
-                <output class="apple-now-playing-offset-value" aria-live="polite">0.0 s</output>
-                <button type="button" data-action="offset-behind" aria-label="歌词延后 100 毫秒">延后</button>
-                <button type="button" data-action="offset-reset" aria-label="重置当前歌曲歌词偏移">重置</button>
-              </div>
+          <div class="apple-now-playing-lyric-settings apple-now-playing-pref-row">
+            <span>单曲偏移</span>
+            <output class="apple-now-playing-offset-value" aria-live="polite">0.0 s</output>
+            <div class="apple-now-playing-offset" role="group" aria-label="当前歌曲歌词偏移">
+              <button type="button" data-action="offset-ahead" aria-label="歌词提前 100 毫秒">提前 0.1 秒</button>
+              <button type="button" data-action="offset-behind" aria-label="歌词延后 100 毫秒">延后 0.1 秒</button>
+              <button type="button" data-action="offset-reset" aria-label="重置当前歌曲歌词偏移">重置</button>
             </div>
-          </fieldset>
+          </div>
             <div class="apple-now-playing-settings-actions">
-              <button type="button" data-action="source">歌词来源</button>
+              <button type="button" data-action="source" class="apple-now-playing-source-link" aria-haspopup="dialog">
+                歌词来源<span class="apple-now-playing-source-name"></span>${icon('chevron')}
+              </button>
               <button type="button" data-action="refresh-lyrics" aria-describedby="apple-now-playing-lyric-refresh-hint">刷新本曲歌词</button>
-              <p class="apple-now-playing-setting-help" id="apple-now-playing-lyric-refresh-hint">如果歌词未显示逐字动态效果，可以尝试刷新歌曲来源，重新获取支持逐字效果的歌词文件。</p>
+              <button type="button" data-action="find-word-lyrics" aria-describedby="apple-now-playing-lyric-refresh-hint">查找逐字歌词</button>
+              <p class="apple-now-playing-setting-help" id="apple-now-playing-lyric-refresh-hint">查找逐字歌词会跳过逐行版本，找不到时保留原歌词。</p>
               <p class="apple-now-playing-setting-help apple-now-playing-lyric-refresh-result" role="status" hidden></p>
             </div>
         </div>
@@ -1708,11 +1619,13 @@
       title: q('title'), alias: q('alias'), sub: q('sub'), quality: q('quality'), menu: q('menu'), seek: q('seek'), elapsed: q('elapsed'),
       remaining: q('remaining'), loading: q('loading'), play: q('play'), mode: q('mode'),
       favorite: q('favorite'), volume: q('volume-input'), volumeGroup: q('volume'), lyrics: q('lyrics'),
-      lyricHost: q('amll-host'), browseBar: q('browse-rail'), status: q('status'), queue: q('queue'), queueList: q('queue-list'),
+      lyricHost: q('amll-host'), browseBar: q('browse-rail'), queue: q('queue'), queueList: q('queue-list'),
+      status: q('lyric-state'), statusText: q('status'), statusSong: q('status-song'), retry: page.querySelector('[data-action="retry-lyrics"]'),
       queueScroll: q('queue-scroll'), queueSource: q('queue-source'), tools: q('lyric-actions'),
       offset: q('offset-value'), preview: q('preview'), copy: q('copy-view'), copyText: q('copy-text'),
       settings: q('settings-panel'), settingsToggle: q('settings-button'), preferences: q('preferences'), rowMenu: q('row-menu'), toast: q('toast'),
-      lyricRefresh: { button: page.querySelector('[data-action="refresh-lyrics"]'), result: q('lyric-refresh-result') },
+      lyricRefresh: { source: q('source-name'), button: page.querySelector('[data-action="refresh-lyrics"]'),
+        find: page.querySelector('[data-action="find-word-lyrics"]'), result: q('lyric-refresh-result') },
       fluid: q('fluid'), sourcePanel: q('source-panel'), sourceContent: q('source-content'), queueMenu: q('queue-menu'),
     };
     fluidRenderer = new AppleNowPlayingFluidBackground(view.fluid);
@@ -1736,7 +1649,7 @@
       });
     }
     page.addEventListener('click', handleClick);
-    page.addEventListener('pointermove', () => setControlsHidden(false), { passive: true });
+    page.addEventListener('pointermove', () => { if (!settingsOpen) setControlsHidden(false); }, { passive: true });
     const tabs = q('tabs');
     let tabsHovered = false, tabsKeyboardFocus = false;
     const syncTabsPeek = () => tabs.classList.toggle('is-peeking', tabsHovered || tabsKeyboardFocus);
@@ -1761,7 +1674,7 @@
         view.lyricsToggle.focus({ preventScroll: true });
         return;
       }
-      if (event.target.closest('.apple-now-playing-left, .apple-now-playing-settings-panel, .apple-now-playing-menu')) setControlsHidden(false);
+      if (event.target.closest('.apple-now-playing-left, .apple-now-playing-menu')) setControlsHidden(false);
     });
     view.lyrics.addEventListener('contextmenu', event => {
       if (event.defaultPrevented || !rawLyrics.length || event.target.closest('[data-action="lyric"]')) return;
@@ -2010,6 +1923,7 @@
       });
       page.append(list);
       dropdown = { select, trigger, list, scope, items, index: Math.max(0, select.selectedIndex) };
+      settingsAnimation?.finish();
       const rect = trigger.getBoundingClientRect();
       const below = innerHeight - rect.bottom - 18, above = rect.top - 18;
       const upward = below < Math.min(220, list.scrollHeight) && above > below;
@@ -2043,41 +1957,40 @@
     view.settingsCategories = new Map();
     view.settingsGroups = new Map();
     const categories = [
-      { id: 'appearance', label: '页面外观', groups: [
-        { keys: ['display', 'alias'] },
+      { id: 'appearance', label: '页面外观', short: '外观', icon: 'layout', groups: [
+        { label: '播放页布局', keys: ['display', 'alias'] },
         { id: 'shadows', label: '阴影与辉光', keys: ['coverShadow', 'textShadow', 'textGlow'] },
       ] },
-      { id: 'background', label: '背景效果', groups: [
+      { id: 'background', label: '背景效果', short: '背景', icon: 'image', groups: [
         { keys: ['background', 'motion', 'gradientDim', 'blur', 'blurDim', 'audioReactive'] },
         { id: 'fluid', label: '画质与性能', keys: ['fluidQuality', 'fluidFps'] },
       ] },
-      { id: 'reading', label: '歌词与字体', groups: [
-        { keys: ['translation', 'roman', 'karaoke', 'romanKaraoke'] },
-        { label: '字号与排版', keys: ['fontSize', 'alignment', 'translationSize', 'romanSize', 'backgroundVocalSize', 'duetSize', 'originalBold'] },
-        { label: '浏览与预览', keys: ['scrollbar', 'preview'] },
-        { label: '字体', keys: ['customFont', 'fontPreset'] },
+      { id: 'reading', label: '歌词与字体', short: '歌词', icon: 'lyrics', groups: [
+        { label: '歌词显示', keys: ['karaoke', 'translation', 'roman', 'romanKaraoke'] },
+        { label: '字号', keys: ['fontSize', 'translationSize', 'romanSize', 'backgroundVocalSize', 'duetSize'] },
+        { label: '排版与字体', keys: ['alignment', 'originalBold', 'customFont', 'fontPreset'] },
         { id: 'fonts', label: '进阶字体设置', keys: ['fontFamilies'] },
+        { label: '浏览与预览', keys: ['scrollbar', 'preview'] },
       ] },
-      { id: 'motion', label: '歌词动效', groups: [
-        { keys: ['lyricLift', 'scrollStyle'] },
+      { id: 'motion', label: '歌词动效', short: '动效', icon: 'motion', groups: [
+        { label: '歌词滚动', keys: ['scrollStyle', 'lyricLift'] },
         { label: '歌词效果', keys: ['lyricFade', 'lyricScale', 'lyricBlur'] },
       ] },
-      { id: 'tools', label: '同步与工具', groups: [
-        { id: 'global', label: '所有歌曲的偏移', keys: ['globalOffset'] },
+      { id: 'tools', label: '同步与工具', short: '同步', icon: 'timing', groups: [
+        { id: 'global', label: '歌词同步', keys: ['globalOffset'] },
       ] },
-      { id: 'experimental', label: '实验性功能',
-        description: '抢先体验仍在开发和测试中的新功能。这些功能可能尚不稳定，并可能在后续版本中调整或移除。',
+      { id: 'experimental', label: '实验性功能', short: '实验', icon: 'experiment',
+        description: '实验性功能尚不稳定。罗马音分词会按词对齐原文和读音，若出现错位或断行异常，请关闭此选项。',
         groups: [{ keys: ['romanGrouping'] }] },
     ];
     const tools = view.preferences.querySelector('.apple-now-playing-lyric-settings');
-    tools.classList.add('apple-now-playing-settings-card');
     const actions = view.preferences.querySelector('.apple-now-playing-settings-actions');
     const navigation = view.settings.querySelector('.apple-now-playing-settings-nav');
     const labels = {
       alias: '歌曲别名与译名',
       scrollStyle: '歌词滚动方式', alignment: '当前歌词位置', lyricFade: '歌词渐隐',
       lyricScale: '歌词缩放', lyricBlur: '歌词模糊', background: '背景类型',
-      globalOffset: '所有歌曲的歌词偏移', translationSize: '译文大小', romanSize: '罗马音大小',
+      globalOffset: '全局偏移',
     };
     const shortNames = {
       display: { all: '封面与歌词' },
@@ -2090,7 +2003,10 @@
       tab.dataset.settingsCategory = category.id;
       tab.setAttribute('role', 'tab');
       tab.setAttribute('aria-controls', 'apple-now-playing-settings-' + category.id);
-      tab.textContent = category.label;
+      tab.setAttribute('aria-label', category.label);
+      tab.title = category.label;
+      tab.innerHTML = icon(category.icon) + '<span>' + category.label + '</span>';
+      tab.dataset.short = category.short;
       tab.addEventListener('click', () => selectSettingsCategory(category.id));
       navigation.append(tab);
       const panel = document.createElement('section');
@@ -2109,7 +2025,7 @@
         panel.setAttribute('aria-describedby', description.id);
         panel.append(description);
       }
-      if (category.id === 'tools') panel.append(tools);
+      if (category.id === 'tools') panel.append(actions);
       if (category.id === 'motion') {
         view.settingsMotionNotice = document.createElement('p');
         view.settingsMotionNotice.className = 'apple-now-playing-setting-help';
@@ -2123,6 +2039,7 @@
           legend.textContent = group.label;
           fieldset.append(legend);
         }
+        if (group.id === 'global') fieldset.append(tools);
         panel.append(fieldset);
         if (group.id) view.settingsGroups.set(group.id, fieldset);
         for (const key of group.keys) {
@@ -2132,7 +2049,7 @@
           row.className = 'apple-now-playing-pref-row';
           const label = document.createElement('label');
           const caption = document.createElement('span');
-          caption.textContent = labels[key] || definition.label;
+          caption.textContent = definition.sizeVar ? definition.label.replace(/字号$/, '') : labels[key] || definition.label;
           let input, segments, picker;
           if (definition.options) {
             input = document.createElement('select');
@@ -2191,12 +2108,10 @@
           input.dataset.preference = definition.key;
           input.setAttribute('aria-label', definition.label);
           if (input.type === 'checkbox') input.setAttribute('role', 'switch');
-          const output = document.createElement('output');
-          output.className = 'apple-now-playing-pref-value';
           const update = () => setPreference(definition.key, input.type === 'checkbox' ? input.checked :
             input.type === 'range' ? input.valueAsNumber : input.value);
           input.addEventListener(input.type === 'range' ? 'input' : 'change', update);
-          if (key === 'fontSize') {
+          if (definition.sizeVar) {
             row.classList.add('apple-now-playing-font-row');
             const slider = document.createElement('span');
             slider.className = 'apple-now-playing-font-slider';
@@ -2221,14 +2136,20 @@
           }
           if (picker) label.append(picker.element);
           row.prepend(label);
-          let reset;
+          let reset, output;
           if (input.type === 'range') {
             row.classList.add('apple-now-playing-pref-range');
-            if (key !== 'fontSize') row.append(output);
+            if (!definition.sizeVar) {
+              output = document.createElement('output');
+              output.className = 'apple-now-playing-pref-value';
+              row.append(output);
+            }
             reset = document.createElement('button');
             reset.type = 'button';
-            reset.textContent = '重置';
-            reset.setAttribute('aria-label', '重置' + definition.label);
+            if (definition.sizeVar) reset.innerHTML = icon('reset');
+            else reset.textContent = '重置';
+            reset.title = '重置' + definition.label;
+            reset.setAttribute('aria-label', reset.title);
             reset.addEventListener('click', () => setPreference(definition.key, definition.value));
             row.append(reset);
           }
@@ -2238,15 +2159,10 @@
         }
         if (group.id === 'global') {
           const hint = document.createElement('p');
-          hint.className = 'apple-now-playing-setting-help';
-          hint.textContent = '总偏移等于当前歌曲偏移加上所有歌曲偏移。';
+          hint.className = 'apple-now-playing-setting-help apple-now-playing-total-offset';
+          view.totalOffset = hint;
           fieldset.append(hint);
         }
-      }
-      if (category.id === 'tools') {
-        const title = document.createElement('h4');
-        title.textContent = '歌词工具';
-        panel.append(title, actions);
       }
     }
     navigation.addEventListener('keydown', event => {
@@ -2274,8 +2190,13 @@
     if (!view.settingsCategories.has(id)) return;
     closeDropdown();
     const previous = view.settingsCategories.get(view.settingsCategory);
-    if (previous) previous.scrollTop = view.preferences.scrollTop;
+    if (previous && view.settingsCategory !== id) previous.scrollTop = view.preferences.scrollTop;
+    const lyricSettings = settingsOpen && tab === 'lyrics' && !copyMode && id !== 'appearance' && id !== 'background';
+    const panel = view.settings;
+    const from = settingsOpen && id !== view.settingsCategory && lyricSettings !== page.hasAttribute('data-lyric-settings') &&
+      !reducedMotion.matches && !document.hidden && panel.getBoundingClientRect();
     view.settingsCategory = id;
+    page.toggleAttribute('data-lyric-settings', lyricSettings);
     for (const [key, category] of view.settingsCategories) {
       const selected = key === id;
       category.panel.hidden = !selected;
@@ -2283,14 +2204,21 @@
       category.tab.tabIndex = selected ? 0 : -1;
     }
     view.preferences.scrollTop = view.settingsCategories.get(id).scrollTop;
-    if (id === 'reading' && settingsOpen && view.fontPicker && preferences.customFont && !fontsLoaded) loadFonts();
+    if (from) {
+      // Start at the visible bounds, including any interrupted slide.
+      const opacity = getComputedStyle(panel).opacity;
+      settingsAnimation?.cancel();
+      const to = panel.getBoundingClientRect();
+      const transform = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`;
+      animateSettings({ opacity, transform }, { opacity: 1, transform: 'none' }, 320);
+    }
+    if (id === 'reading' && settingsOpen && !view.settingsGroups.get('fonts').hidden && !fontsLoaded) loadFonts();
   }
 
   function buildFontChooser() {
     const fieldset = view.prefFields.get('fontFamilies').row.parentElement;
     const chooser = document.createElement('div');
     chooser.className = 'apple-now-playing-font-chooser';
-    view.fontChooser = chooser;
     view.fontPicker = document.createElement('select');
     view.fontPicker.setAttribute('aria-label', '本机字体');
     view.fontPicker.add(new Option('读取本机字体后选择', ''));
@@ -2354,9 +2282,8 @@
     const field = view.prefFields.get('audioReactive');
     field.input.disabled = !dynamic || reducedMotion.matches || !!unavailable;
     field.row.classList.toggle('is-disabled', field.input.disabled);
-    view.audioStatus.hidden = dynamic && !reducedMotion.matches && !unavailable && !preferences.audioReactive;
-    text(view.audioStatus, !dynamic ? '当前背景保持静态，切换到动态背景可启用音乐律动。' :
-      reducedMotion.matches ? '系统已启用减少动态效果，背景保持静态。' :
+    view.audioStatus.hidden = !dynamic || (!reducedMotion.matches && !unavailable && !preferences.audioReactive);
+    text(view.audioStatus, reducedMotion.matches ? '系统已启用减少动态效果，背景保持静态。' :
         unavailable ? '当前网易云版本没有可用的音频分析通道。' : value);
   }
 
@@ -2476,8 +2403,8 @@
     entry('AMLL 取词节点', lyricDetails.mirror);
     entry('来源地址', lyricDetails.url || '');
     entry('字段补充', (lyricDetails.supplements || []).join('、'));
-    entry('总歌词偏移', (currentOffset() / 1000).toFixed(1) + ' s（全局 ' +
-      (preferences.globalOffset / 1000).toFixed(1) + ' s，当前曲 ' + (currentSongOffset() / 1000).toFixed(1) + ' s）');
+    entry('实际偏移', formatOffset(currentOffset()) + '（全局 ' + formatOffset(preferences.globalOffset) +
+      '，单曲 ' + formatOffset(currentSongOffset()) + '）');
     for (const contributor of lyricDetails.contributors || []) {
       entry('网易云' + contributor.role + '贡献者', contributor.name + (contributor.id ? '（' + contributor.id + '）' : ''));
     }
@@ -2491,7 +2418,6 @@
     const definition = settingDefinitions.find(item => item.key === key);
     if (!definition) return;
     preferences[key] = settingValue(definition, value);
-    if (key === 'roman') preferences.romanKaraoke = preferences.roman;
     if (key === 'fontPreset') {
       const presets = {
         misans: ['MiSans', 'MiSans VF'],
@@ -2510,7 +2436,7 @@
     }
     if (!saveObject(preferencesKey, preferences)) notify('偏好暂时无法保存');
     applyPreferences(key);
-    if (key === 'customFont' && preferences.customFont && settingsOpen && !fontsLoaded) loadFonts();
+    if ((key === 'customFont' || key === 'fontPreset') && settingsOpen && !view.settingsGroups.get('fonts').hidden && !fontsLoaded) loadFonts();
   }
 
   function applyPreferences(changed) {
@@ -2528,14 +2454,8 @@
     page.dataset.lyricScale = String(preferences.lyricScale && !reducedMotion.matches);
     page.dataset.lyricBlur = String(preferences.lyricBlur && !reducedMotion.matches);
     view.fluid.hidden = !['fluid', 'fluid-static'].includes(preferences.background);
-    applyFontFamilies();
-    fluidRenderer.invalidate();
-    const fontScale = fontSizeScale(preferences.fontSize);
-    page.style.setProperty('--apple-now-playing-font-size', `min(${(FONT_SIZE_BASE.width * fontScale).toFixed(3)}vw, ${(FONT_SIZE_BASE.height * fontScale).toFixed(3)}vh)`);
-    page.style.setProperty('--apple-now-playing-translation-size', preferences.translationSize / 100 + 'em');
-    page.style.setProperty('--apple-now-playing-roman-size', preferences.romanSize / 100 + 'em');
-    page.style.setProperty('--apple-now-playing-background-vocal-size', preferences.backgroundVocalSize / 100 + 'em');
-    page.style.setProperty('--apple-now-playing-duet-size', preferences.duetSize / 100 + 'em');
+    if (!changed || ['customFont', 'fontPreset', 'fontFamilies'].includes(changed)) applyFontFamilies();
+    if (!changed || ['background', 'fluidQuality', 'fluidFps'].includes(changed)) fluidRenderer.invalidate();
     page.style.setProperty('--apple-now-playing-background-blur', preferences.blur + 'px');
     const dim = preferences.background === 'gradient' ? preferences.gradientDim :
       preferences.background === 'blur' ? preferences.blurDim : 0;
@@ -2544,14 +2464,17 @@
       const field = view.prefFields.get(definition.key);
       const key = definition.key;
       const hidden = (!!definition.when && !(Array.isArray(definition.when) ? definition.when : [definition.when]).includes(preferences.background)) ||
-        (key === 'translationSize' && !preferences.translation) || (key === 'romanSize' && !preferences.roman) ||
-        (['fontPreset', 'fontFamilies'].includes(key) && !preferences.customFont);
+        (key === 'translationSize' && !preferences.translation) ||
+        ((key === 'romanSize' || key === 'romanKaraoke') && !preferences.roman) ||
+        (key === 'fontPreset' && !preferences.customFont) ||
+        (key === 'fontFamilies' && (!preferences.customFont || preferences.fontPreset !== 'custom'));
       if (hidden && (field.row.contains(document.activeElement) || dropdown?.select === field.input)) {
         closeDropdown();
         view.settingsCategories.get(view.settingsCategory)?.tab.focus({ preventScroll: true });
       }
       field.row.hidden = hidden;
-      const disabled = (key === 'lyricLift' && (!preferences.karaoke || reducedMotion.matches)) ||
+      const disabled = (key === 'romanKaraoke' && !preferences.roman) ||
+        (key === 'lyricLift' && (!preferences.karaoke || reducedMotion.matches)) ||
         (key === 'audioReactive' && (reducedMotion.matches || !['gradient', 'blur', 'fluid'].includes(preferences.background)));
       field.input.disabled = disabled;
       field.row.classList.toggle('is-disabled', disabled);
@@ -2566,15 +2489,18 @@
       }
       field.picker?.sync();
       if (dropdown?.select === field.input && field.row.hidden) closeDropdown();
-      if (key === 'fontSize') {
-        field.output.textContent = '';
-        field.input.parentElement.style.setProperty('--anp-font-pos', `${Number(preferences.fontSize) / 6 * 100}%`);
-      } else {
-        field.output.textContent = preferences[definition.key] + (definition.unit ? ' ' + definition.unit : definition.key.includes('Size') ? '%' : '');
+      if (definition.sizeVar) {
+        const index = preferences[key], scale = FONT_SIZE_STOPS[index];
+        page.style.setProperty('--apple-now-playing-' + definition.sizeVar,
+          `max(${13 + 2 * index}px, min(${(FONT_SIZE_BASE.width * scale).toFixed(3)}vw, ${(FONT_SIZE_BASE.height * scale).toFixed(3)}vh))`);
+        field.input.parentElement.style.setProperty('--anp-font-pos', `${index / definition.max * 100}%`);
+        field.input.setAttribute('aria-valuetext', `第 ${index + 1} 档，共 ${FONT_SIZE_STOPS.length} 档`);
+      } else if (field.output) {
+        text(field.output, key === 'globalOffset' ? formatOffset(preferences[key]) : preferences[key] + definition.unit);
+        field.input.setAttribute('aria-valuetext', field.output.textContent);
       }
     }
-    view.fontChooser.hidden = !preferences.customFont;
-    view.settingsGroups.get('fonts').hidden = !preferences.customFont;
+    view.settingsGroups.get('fonts').hidden = view.prefFields.get('fontFamilies').row.hidden;
     view.settingsGroups.get('fluid').hidden = !['fluid', 'fluid-static'].includes(preferences.background);
     view.settingsMotionNotice.hidden = preferences.karaoke && !reducedMotion.matches;
     text(view.settingsMotionNotice, !preferences.karaoke ? '开启逐字后可使用歌词上浮。' :
@@ -2585,10 +2511,11 @@
     } else {
       updateDisplayMode();
     }
-    if (!changed || changed === 'background') coverKey = undefined;
+    if (!changed || changed === 'background') cancelCoverRequest();
     lyricView.configure(preferences, reducedMotion.matches);
     if (['karaoke', 'translation', 'roman', 'romanKaraoke', 'romanGrouping'].includes(changed)) {
       renderLyrics();
+      previewRow = undefined;
       if (previewPosition) showPreview(previewPosition.x);
     } else if (['fontSize', 'translationSize', 'romanSize', 'backgroundVocalSize', 'duetSize', 'originalBold',
         'customFont', 'fontPreset', 'fontFamilies'].includes(changed)) {
@@ -2605,8 +2532,10 @@
     if (changed === 'audioReactive' || changed === 'background') syncAudioAnalysis();
     if (changed === 'alias') metadataSignature = '';
     if (copyMode) updateCopyText();
-    updateLyricTools();
+    if (!changed) updateLyricTools();
+    else if (changed === 'globalOffset') updateOffsetDisplay();
     if (!preferences.preview) hidePreview();
+    if (changed === 'preview') syncLyricDemand();
     dirty = true;
   }
 
@@ -2623,13 +2552,23 @@
     return currentSongOffset() + preferences.globalOffset;
   }
 
+  function formatOffset(ms) {
+    return ms ? (ms > 0 ? '提前 ' : '延后 ') + (Math.abs(ms) / 1000).toFixed(1) + ' s' : '0.0 s';
+  }
+
+  function updateOffsetDisplay() {
+    text(view.offset, formatOffset(currentSongOffset()));
+    text(view.totalOffset, '单曲与全局合计　' + formatOffset(currentOffset()));
+    for (const button of view.settings.querySelectorAll('.apple-now-playing-offset button')) button.disabled = !snapshot?.can.seek;
+  }
+
   function updateOffset(change) {
     if (!snapshot?.id || !snapshot.can.seek || host.trackId() !== snapshot.id) return;
     const value = change === 0 ? 0 : clamp(currentSongOffset() + change, -10000, 10000);
     if (value === 0) delete songOffsets[snapshot.id];
     else songOffsets[snapshot.id] = value;
     if (!saveObject(offsetsKey, songOffsets)) notify('偏移暂时无法保存');
-    updateLyricTools();
+    updateOffsetDisplay();
     renderSourceDetails();
     const now = performance.now();
     syncLyrics(playbackTime(now), now, false);
@@ -2649,19 +2588,10 @@
       button.disabled = !available[key];
       button.hidden = !available[key];
       button.setAttribute('aria-pressed', String(preferences[key]));
-      if (key === 'roman') {
-        const lineOnly = available.roman && !vocals.some(row => row.romanWords?.some(word => Number.isFinite(word.time) && word.duration > 0));
-        button.classList.toggle('is-line-only', lineOnly);
-        button.title = lineOnly ? '无逐字罗马音' : '显示罗马音';
-      }
-      view.prefFields.get(key).input.disabled = !available[key];
+      const label = button.getAttribute('aria-label');
+      button.title = preferences[key] ? label.replace('显示', '隐藏') : label;
     }
-    const romanKaraoke = view.prefFields.get('romanKaraoke');
-    romanKaraoke.input.disabled = !preferences.roman || !available.roman;
-    romanKaraoke.row.classList.toggle('is-disabled', romanKaraoke.input.disabled);
-    const offset = currentSongOffset();
-    text(view.offset, offset ? (offset > 0 ? '提前 ' : '延后 ') + (Math.abs(offset) / 1000).toFixed(1) + ' s' : '0.0 s');
-    for (const button of view.settings.querySelectorAll('.apple-now-playing-offset button')) button.disabled = !snapshot?.can.seek;
+    updateOffsetDisplay();
   }
 
   function notify(message) {
@@ -2773,6 +2703,7 @@
     if (animate && settingsAnimation) {
       const style = getComputedStyle(panel);
       from = { opacity: style.opacity, transform: style.transform };
+      if (!open && from.transform !== 'none') tucked.transform += ' ' + from.transform;
     }
     settingsAnimation?.cancel();
     settingsAnimation = undefined;
@@ -2781,13 +2712,19 @@
     if (open) panel.removeAttribute('aria-hidden');
     else panel.setAttribute('aria-hidden', 'true');
     panel.hidden = !open && !animate;
-    if (!animate) return;
-    const animation = settingsAnimation = panel.animate([from, open ? shown : tucked], {
-      duration: open ? 220 : 170, easing: open ? 'cubic-bezier(.22, 1, .36, 1)' : 'ease-in', fill: 'both',
+    if (panel.hidden) page.removeAttribute('data-lyric-settings');
+    if (animate) animateSettings(from, open ? shown : tucked, open ? 220 : 170);
+  }
+
+  function animateSettings(from, to, duration) {
+    const panel = view.settings;
+    const animation = settingsAnimation = panel.animate([from, to], {
+      duration, easing: settingsOpen ? 'cubic-bezier(.22, 1, .36, 1)' : 'ease-in', fill: 'both',
     });
     animation.finished.then(() => {
       if (settingsAnimation !== animation) return;
-      panel.hidden = !open;
+      panel.hidden = !settingsOpen;
+      if (!settingsOpen) page.removeAttribute('data-lyric-settings');
       settingsAnimation = undefined;
       animation.cancel();
     }, () => {});
@@ -2797,9 +2734,8 @@
     closePopups();
     popupFocus = view.settingsToggle;
     setSettingsVisible(true);
-    selectSettingsCategory('appearance');
-    view.settingsCategories.get('appearance').tab.focus({ preventScroll: true });
-    setControlsHidden(false);
+    selectSettingsCategory(view.settingsCategory);
+    view.settingsCategories.get(view.settingsCategory).tab.focus({ preventScroll: true });
   }
 
   function closePopups(returnFocus = false) {
@@ -2953,7 +2889,7 @@
   function hidePreview() {
     previewPosition = undefined;
     previewView?.dispose();
-    previewView = previewRow = previewOptions = undefined;
+    previewView = previewRow = undefined;
     view.preview.hidden = true;
     view.seek.removeAttribute('aria-describedby');
   }
@@ -2986,11 +2922,9 @@
     }
     previewView.reduced = reducedMotion.matches;
     previewView.lift = preferences.lyricLift && !reducedMotion.matches;
-    const options = [preferences.karaoke, preferences.roman, preferences.romanKaraoke, preferences.romanGrouping].join('/');
-    if (previewRow !== row || previewOptions !== options) {
+    if (previewRow !== row) {
       previewRow = row;
-      previewOptions = options;
-      previewView.set([row], { ...preferences, translation: true }, snapshot.duration * 1000, milliseconds);
+      previewView.set([row], preferences, snapshot.duration * 1000, milliseconds);
       for (const voice of previewView.player.currentLyricLineObjects) {
         const node = voice.getElement();
         node.tabIndex = -1;
@@ -3063,6 +2997,10 @@
 
   function open(entry = document.activeElement) {
     try {
+      if (!host.ready()) {
+        replacementOff?.();
+        return false;
+      }
       if (!page) mount();
       if (!page.hidden) {
         if (!closing) return true;
@@ -3167,6 +3105,7 @@
     window.addEventListener('resize', () => {
       fluidRenderer.invalidate();
       settlePageTransition();
+      if (settingsAnimation) setSettingsVisible(settingsOpen, true);
       cancelPanelSlide();
       cancelPanelFade();
       setControlsHidden(false);
@@ -3236,8 +3175,7 @@
     lyricPrefetch = undefined;
     lyricPrefetchId = undefined;
     lyricPrefetchTask = undefined;
-    coverKey = undefined;
-    cancelPalette();
+    cancelCoverRequest();
     view.cover.removeAttribute('src');
     view.cover.hidden = true;
     clearSharedArt();
@@ -3497,7 +3435,6 @@
     panelSlide?.animation.pause();
     panelFade?.animation.pause();
     lyricView.suspend();
-    queueView.stopScroll();
     sampleAt = 0;
     playPageTransition(true);
   }
@@ -3636,6 +3573,7 @@
 
   function showTab(next) {
     const previous = tab;
+    if (next === 'queue' && previous !== 'queue') beforeQueue = previous;
     if (!closing && (previous !== next || preferences.display !== 'all')) cancelPageTransition();
     const changedPosition = (previous === 'none') !== (next === 'none');
     const fullLayout = preferences.display === 'all' && page.dataset.display === 'all';
@@ -3660,6 +3598,7 @@
     tab = next;
     page.dataset.panel = next;
     updateDisplayMode();
+    syncLyricDemand();
     const showLyrics = next === 'lyrics' || !!outgoing;
     const showCopy = outgoing ? outgoingCopy : copyMode;
     view.lyrics.hidden = !showLyrics || showCopy;
@@ -3675,6 +3614,7 @@
       if (panelPositions.queue?.id === snapshot?.id) queueView.restore(panelPositions.queue.anchor);
       queueView.render();
     } else if (next === 'lyrics') {
+      if (previous === 'queue' && beforeQueue === 'lyrics' && browseUntil && panelPositions.lyrics?.id === snapshot?.id) browseLyrics();
       const now = performance.now();
       syncLyrics(playbackTime(now), now, false);
       if (browseUntil > now && panelPositions.lyrics?.id === snapshot?.id) restoreLyricAnchor(panelPositions.lyrics.anchor);
@@ -3741,7 +3681,11 @@
         break;
       case 'close-settings': closePopups(true); break;
       case 'source': showSourceDetails(); break;
+      case 'retry-lyrics':
+        if (!target.hidden && target.getAttribute('aria-disabled') !== 'true') refreshCurrentLyrics();
+        break;
       case 'refresh-lyrics': refreshCurrentLyrics(); break;
+      case 'find-word-lyrics': refreshCurrentLyrics(true); break;
       case 'close-source': closePopups(true); break;
       case 'load-fonts': loadFonts(); break;
       case 'add-font': addSelectedFont(); break;
@@ -3765,8 +3709,10 @@
         if (host.click(action === 'cover' ? 'cover' : 'queue')) close(true);
         break;
       case 'queue':
+        showTab(tab === 'queue' ? beforeQueue : 'queue');
+        break;
       case 'lyrics':
-        showTab(tab === action ? 'none' : action);
+        showTab(tab === 'lyrics' ? 'none' : 'lyrics');
         break;
       case 'toggle-karaoke':
       case 'toggle-translation':
@@ -3845,11 +3791,15 @@
     if (gesture?.changed && !gesture.cancelled && gesture.id === snapshot?.id) seek(gesture.target);
   }
 
-  function cancelPalette() {
-    if (!paletteImage) return;
-    paletteImage.onload = paletteImage.onerror = null;
-    paletteImage.removeAttribute('src');
-    paletteImage = undefined;
+  function cancelCoverRequest() {
+    if (!coverRequest) return;
+    clearTimeout(coverRequest.timer);
+    for (const img of [coverRequest.main, coverRequest.palette]) {
+      if (!img) continue;
+      img.onload = img.onerror = null;
+      img.removeAttribute('src');
+    }
+    coverRequest = undefined;
   }
 
   function applyBackdropTheme(colors) {
@@ -3908,13 +3858,14 @@
     return samples.map(rgb => color(rgb));
   }
 
-  function updateBackdrop(id, url, ready, done) {
-    cancelPalette();
+  function updateBackdrop(request, ready) {
+    const { id, url } = request;
     const next = view.backdrop[1 - backdropIndex];
     const previous = view.backdrop[backdropIndex];
     async function apply(colors, image) {
-      if (ready) await ready;
-      if (!activity) return;
+      await ready;
+      if (request !== coverRequest || !activity) return;
+      clearTimeout(request.timer);
       const current = host.read();
       if (current.id !== id || current.cover !== url) return;
       const palette = applyBackdropTheme(colors);
@@ -3930,19 +3881,19 @@
       previous.classList.toggle('apple-now-playing-fading', !reducedMotion.matches);
       previous.classList.remove('on');
       backdropIndex = 1 - backdropIndex;
-      done?.();
     }
     if (!url) { apply(); return; }
-    const img = paletteImage = new Image();
+    const img = request.palette = new Image();
     img.crossOrigin = 'anonymous';
-    img.onerror = () => {
-      if (img !== paletteImage) return;
-      paletteImage = undefined;
+    const fallback = img.onerror = () => {
+      if (img !== request.palette) return;
+      request.palette = undefined;
+      img.removeAttribute('src');
       apply();
     };
     img.onload = () => {
-      if (img !== paletteImage) return;
-      paletteImage = undefined;
+      if (img !== request.palette) return;
+      request.palette = undefined;
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 12;
       const ctx = canvas.getContext('2d');
@@ -3981,26 +3932,28 @@
       }
     };
     img.src = url;
+    return fallback;
   }
 
   function refreshSettingsSource() {
     if (!lyricSettings && !view?.lyricRefresh) return;
     const id = host.trackId();
-    if (lyricSettings) {
-      const shown = id && lyricTrackId === id && !restartLyrics ? lyricSource : '打开播放页后加载';
-      const customName = shown === lyricSource ? lyricDetails.customSourceName : '';
-      text(lyricSettings.source, customName ? customName + '（' + shown + '）' : shown);
-    }
+    const shown = id && lyricTrackId === id && (!restartLyrics || activity) ? lyricSource : '打开播放页后加载';
+    const customName = shown === lyricSource ? lyricDetails.customSourceName : '';
     const pending = !!manualLyricRefresh?.request;
+    const searching = pending && manualLyricRefresh.wordsOnly;
     const message = manualLyricRefresh?.id === id ? manualLyricRefresh.message : '';
     for (const controls of [lyricSettings, view?.lyricRefresh]) {
       if (!controls) continue;
-      const { button, result } = controls;
-      button.disabled = pending;
-      text(button, pending ? '正在刷新…' : '刷新本曲歌词');
+      const { source, button, find, result } = controls;
+      text(source, customName ? customName + '（' + shown + '）' : shown);
+      button.disabled = find.disabled = pending;
+      text(button, pending && !searching ? '正在刷新…' : '刷新本曲歌词');
+      text(find, searching ? '正在查找…' : '查找逐字歌词');
       text(result, message || '');
       result.hidden = !message;
     }
+    syncLyricRetry(pending, message);
   }
 
   function setLyricSource(value) {
@@ -4009,10 +3962,23 @@
     renderSourceDetails();
   }
 
+  function syncLyricRetry(pending, message) {
+    if (!view) return;
+    const failed = lyricSource === '歌词获取失败';
+    if (!failed && document.activeElement === view.retry) view.lyrics.focus({ preventScroll: true });
+    view.retry.hidden = !failed;
+    if (!failed) return;
+    view.retry.dataset.trackId = lyricTrackId;
+    // Keep keyboard focus on the same button if another attempt fails.
+    view.retry.setAttribute('aria-disabled', String(pending));
+    setLyricStatus(message || lyricSource);
+  }
+
   function setLyricStatus(status) {
-    view.status.dataset.loading = String(status.startsWith('正在加载'));
-    text(view.status, status);
-    view.status.hidden = tab !== 'lyrics' || lyrics.length > 0;
+    if (status === '歌词获取失败' && manualLyricRefresh?.request) status = '正在加载歌词…';
+    view.statusText.dataset.loading = String(status.startsWith('正在加载'));
+    text(view.statusText, status);
+    view.status.hidden = copyMode || tab !== 'lyrics' || lyrics.length > 0;
   }
 
   function parseTimedSuffixes(line, offset) {
@@ -4209,6 +4175,20 @@
     return rows.some(row => row.content || row.backingLines.some(vocal => vocal.content));
   }
 
+  function hasWordLyrics(rows) {
+    // A single timed span can describe an entire line, even in TTML or QRC.
+    return rows.some(row => {
+      if (row.backing) return false;
+      let first;
+      for (const word of row.words) {
+        if (!Number.isFinite(word.time + word.duration) || word.duration <= 0 || !/[\p{L}\p{N}]/u.test(word.text)) continue;
+        if (first === undefined) first = word.time;
+        else if (word.time > first) return true;
+      }
+      return false;
+    });
+  }
+
   function validLyricCache(entry, id) {
     const validWords = words => Array.isArray(words) && words.every(word => typeof word?.text === 'string' &&
       (word.time === undefined ? word.duration === undefined : Number.isFinite(word.time) && Number.isFinite(word.duration)) &&
@@ -4229,7 +4209,10 @@
       Array.isArray(details.contributors) && details.contributors.every(item => typeof item?.role === 'string' && typeof item.name === 'string');
   }
 
-  function writeLyricCache(fs, directory, file, entry) {
+  function writeLyricCache({ fs, directory, file, entry: cached }, entry, order) {
+    // Automatic loads and prefetches preserve better lyrics until the user changes the source order.
+    if (order && cached && (cached.sourceRevision ?? 0) === entry.sourceRevision &&
+        lyricSourceRank(entry.source, entry.details, order) > lyricSourceRank(cached.source, cached.details, order)) return;
     const write = (lyricCacheWrites.get(file) || Promise.resolve()).then(async () => {
       await fs.mkdir(directory);
       await fs.mkdir(directory + '\\lyrics-cache');
@@ -4289,13 +4272,27 @@
     if (previewPosition) showPreview(previewPosition.x);
   }
 
-  async function loadLyrics(id) {
+  function syncLyricDemand(firstFrame = false) {
+    if (!activity || !snapshot) return;
+    const needed = preferences.preview || (tab === 'queue' ? beforeQueue : tab) === 'lyrics';
+    if (snapshot.id === lyricTrackId) {
+      if (needed && !restartLyrics) return;
+      if (!needed && !lyricRequest && !lyricPrefetch && !(firstFrame && restartLyrics)) return;
+      if (needed && manualLyricRefresh?.request) {
+        if (!lyrics.length) setLyricStatus('正在加载歌词…');
+        return;
+      }
+    }
+    loadLyrics(snapshot.id, needed);
+  }
+
+  async function loadLyrics(id, needed) {
     const sameTrack = lyricTrackId === id;
     lyricTrackId = id;
     restartLyrics = false;
     lyricRequest?.abort();
     lyricRequest = undefined;
-    const reusePrefetch = lyricPrefetchId === id ? lyricPrefetchTask : undefined;
+    const reusePrefetch = needed && lyricPrefetchId === id ? lyricPrefetchTask : undefined;
     if (!reusePrefetch) {
       lyricPrefetch?.abort();
       lyricPrefetch = undefined;
@@ -4306,15 +4303,21 @@
       lyricDetails = { contributors: [], metadata: [], supplements: [] };
       rawLyrics = [];
       lyrics = [];
-      lyricView.set([], preferences, 0, 0);
+      if (!lyricView.released) lyricView.releaseRows();
       lyricFocus = -1;
       browseUntil = 0;
+      page.dataset.lyricBrowsing = 'false';
       updateLyricTools();
     }
     if (!/^\d+$/.test(id)) {
       const status = id ? '暂无同步歌词' : '暂无正在播放的歌曲';
       setLyricSource(status);
       setLyricStatus(status);
+      return;
+    }
+    if (!needed) {
+      restartLyrics = true;
+      setLyricSource(lyrics.length ? lyricSource : '打开歌词或预览后加载');
       return;
     }
     if (!lyrics.length) {
@@ -4326,6 +4329,8 @@
       snapshot?.id === id && host.trackId() === id;
     const song = snapshot;
     const sources = lyricSourceSettings;
+    const earlyAt = performance.now() + 350;
+    let earlyTimer;
     try {
       if (reusePrefetch) {
         let wait;
@@ -4350,21 +4355,37 @@
           return;
         }
       }
+      const readNative = nativeLyricReader(id, request);
+      if (!cached && !lyrics.length && sources.order[0] !== 'netease') {
+        earlyTimer = setTimeout(async () => {
+          if (!current() || lyrics.length) return;
+          try {
+            const { rows, source, details } = await readNative();
+            if (current() && !lyrics.length && rows.length) publishLyrics(rows, source, details, snapshot.duration);
+          } catch (error) {
+            if (current()) console.warn('[AppleNowPlaying] 无法提前显示网易云歌词', error);
+          }
+        }, Math.max(0, earlyAt - performance.now()));
+      }
       await fetchLyricSources(song, request, current, (rows, source, details) => {
         const valid = hasLyricText(rows);
-        if (!cached || (sourcesChanged && valid)) publishLyrics(rows, source, details, snapshot.duration);
+        const busy = lyrics.length && (copyMode || !view.rowMenu.hidden || browseUntil > performance.now() ||
+          lyricView.player.isManualScrolling || (settingsOpen && view.settingsCategory === 'tools'));
+        if (!busy && rows !== rawLyrics && (!cached || (sourcesChanged && valid))) {
+          publishLyrics(rows, source, details, snapshot.duration);
+        }
         if (!cache || !valid) return;
-        if (cached && !sourcesChanged &&
-            lyricSourceRank(source, details, sources.order) > lyricSourceRank(cached.source, cached.details, sources.order)) return;
-        writeLyricCache(cache.fs, cache.directory, cache.file, { version: lyricCacheVersion, id,
-          sourceRevision: sources.revision, savedAt: Date.now(), source, details, rows });
-      }, { cached, sources });
+        writeLyricCache(cache, { version: lyricCacheVersion, id,
+          sourceRevision: sources.revision, savedAt: Date.now(), source, details, rows }, sources.order);
+      }, { cached, sources, readNative });
       if (current()) prefetchNextLyrics(snapshot);
     } catch (error) {
       if (!current()) return;
       if (!lyrics.length) publishLyrics([], '歌词获取失败', undefined, snapshot.duration);
       console.warn('[AppleNowPlaying] 无法处理歌词', error);
     } finally {
+      clearTimeout(earlyTimer);
+      request.abort();
       if (lyricRequest === request) lyricRequest = undefined;
     }
   }
@@ -4382,7 +4403,8 @@
     const entry = ordered[currentIndex + 1]?.item;
     if (!entry) return;
     const track = entry.track?.name ? entry.track : entry.localTrack?.origin || entry.localTrack || entry;
-    const id = String(entry.resourceId || entry.trackId || track.id || '');
+    const id = String(entry.trackId || entry.track?.id || entry.localTrack?.origin?.id ||
+      (entry.resourceType === 'localTrack' ? '' : entry.resourceId || track.id) || '');
     if (!/^\d+$/.test(id) || id === current.id) return;
     const duration = number(track.duration ?? entry.duration ?? 0);
     return {
@@ -4410,10 +4432,10 @@
         if (cached && !sourcesChanged && Date.now() - cached.savedAt < lyricCacheMaxAge) return;
         await fetchLyricSources(song, request, () => !request.signal.aborted, (rows, source, details) => {
           if (!hasLyricText(rows)) return;
-          writeLyricCache(cache.fs, cache.directory, cache.file, {
+          writeLyricCache(cache, {
             version: lyricCacheVersion, id: song.id, sourceRevision: sources.revision,
             savedAt: Date.now(), source, details, rows,
-          });
+          }, sources.order);
         }, { cached, sources });
       } catch (_) {
         // Prefetch failure must not affect playback.
@@ -4428,45 +4450,62 @@
     await task;
   }
 
-  async function fetchLyricSources(song, request, current, accept, { cached, sources, cacheMode }) {
+  function nativeLyricReader(id, request, cacheMode) {
+    let pending;
+    async function read() {
+      const url = new URL('/api/song/lyric/v1', window.APP_CONF?.domain || 'https://music.163.com');
+      url.search = 'id=' + id + '&lv=0&tv=0&rv=0&kv=0&yv=0&ytv=0&yrv=0&cp=false';
+      const { data, missing } = await requestLyrics(url, request, 5000, response => response.json(), cacheMode);
+      const available = data && typeof data === 'object' && (data.code == null || data.code === 200);
+      const rows = available ? parseNativeLyrics(data, true) : [];
+      const pure = available && (data.nolyric === true || /纯音乐[，,、 ]?请欣赏/.test(data.lrc?.lyric || ''));
+      const source = rows.some(row => row.words.length) ? '网易云 YRC' : pure ? '纯音乐' :
+        rows.length ? '网易云 LRC' : available || missing ? '暂无同步歌词' : '歌词获取失败';
+      const details = { url: url.href, contributors: available ? extractNativeContributors(data) : [], metadata: [], supplements: [] };
+      return { available, rows: source === '纯音乐' ? [] : rows, source, details };
+    }
+    // The early display, TTML supplements and normal source order share one request.
+    return () => pending || (pending = read());
+  }
+
+  async function fetchLyricSources(song, request, current, accept, {
+    cached, sources, cacheMode, wordsOnly, readNative = nativeLyricReader(song.id, request, cacheMode),
+  }) {
     const { id, name, artist, album, duration } = song;
     const track = { id, title: name, artist, album, durationMs: Math.round(duration * 1000) };
-    const nativeUrl = new URL('/api/song/lyric/v1',window.APP_CONF?.domain || 'https://music.163.com');
-    nativeUrl.search='id='+id+'&lv=0&tv=0&rv=0&kv=0&yv=0&ytv=0&yrv=0&cp=false';
     const amllPath = 'ncm-lyrics/' + id + '.ttml';
     const amllSources = [
       ['GDBA', 'https://amll-ttml-db.gbclstudio.cn/' + amllPath],
       ['作者镜像', 'https://amll-ttml-db.stevexmh.net/ncm/' + id],
       ['GitHub AMLL', 'https://raw.githubusercontent.com/amll-dev/amll-ttml-db/refs/heads/main/' + amllPath],
     ];
-    let nativeRequest, nativeFallback;
-    const readNative = () => nativeRequest || (nativeRequest = requestLyrics(nativeUrl, request, 5000, response => response.json(), cacheMode));
-    const validNative = data => data && typeof data === 'object' && (data.code == null || data.code === 200);
+    let nativeFallback;
+    const usable = wordsOnly ? hasWordLyrics : hasLyricText;
     const providers = {
       async amll() {
         for (const [mirror, url] of amllSources) {
           const result = await requestLyrics(url, request, 4000, response => response.text(), cacheMode);
           if (!current()) return;
           const rows = result.data ? parseTtml(result.data) : [];
-          if (!rows.length) continue;
+          if (!usable(rows)) continue;
           const details = { url, mirror, metadata: extractTtmlMetadata(result.data), contributors: [], supplements: [] };
 
           // Native sidecars can fill missing fields without replacing the selected TTML.
           const missing = vocal => !vocal.translation || !vocal.roman || (vocal.roman && !vocal.romanWords?.length);
           const needsSidecars = rows.some(row => missing(row) || row.backingLines.some(missing));
-          const deferWrite = needsSidecars && cached?.source === 'AMLL TTML' && cached.details.supplements.length;
+          const deferWrite = !wordsOnly && needsSidecars && cached?.source === 'AMLL TTML' && cached.details.supplements.length;
           if (!deferWrite) accept(rows, 'AMLL TTML', details);
           if (!needsSidecars) return true;
-          const { data } = await readNative();
-          if (!current() || !validNative(data)) return true;
-          const merged = mergeLyricSidecars(rows, parseNativeLyrics(data, true));
+          const native = await readNative();
+          if (!current() || !native.available) return true;
+          const merged = mergeLyricSidecars(rows, native.rows);
           const fields = ['translation', 'roman'].filter(field => merged.some((row, i) =>
             (row[field] && !rows[i][field]) || row.backingLines.some((vocal, j) => vocal[field] && !rows[i].backingLines[j]?.[field])));
           if (!fields.includes('roman') && merged.some((row, i) =>
             (row.romanWords?.length && !rows[i].romanWords?.length) ||
             row.backingLines.some((v, j) => v.romanWords?.length && !rows[i].backingLines[j]?.romanWords?.length))) fields.push('roman');
           if (fields.length) accept(merged, 'AMLL TTML', { ...details,
-            contributors: fields.includes('translation') ? extractNativeContributors(data).filter(c => c.role.includes('译文')) : [],
+            contributors: fields.includes('translation') ? native.details.contributors.filter(c => c.role.includes('译文')) : [],
             supplements: fields.map(field => '网易云' + (field === 'roman' ? '罗马音' : '译文')),
           });
           else if (deferWrite) accept(rows, 'AMLL TTML', details);
@@ -4474,13 +4513,19 @@
         }
       },
       async qq() {
-        const qq = await window.AppleNowPlayingQQLyrics?.fetchLyrics(track, request.signal).catch(error => {
+        let timedRows;
+        const qq = await window.AppleNowPlayingQQLyrics?.fetchLyrics(track, request.signal, payload => {
+          const rows = parseQQLyrics(payload);
+          if (!hasWordLyrics(rows)) return false;
+          timedRows = rows;
+          return true;
+        }).catch(error => {
           console.warn('[AppleNowPlaying] QQ 歌词不可用', error);
           return null;
         });
-        if (!current() || !qq) return;
-        const rows = parseQQLyrics(qq);
-        if (!rows.length) return;
+        if (!current() || !qq || (wordsOnly && qq.format !== 'qrc')) return;
+        const rows = timedRows || parseQQLyrics(qq);
+        if (!usable(rows)) return;
         accept(rows, 'QQ 音乐 ' + (qq.format === 'qrc' ? 'QRC' : 'LRC'), {
           url: qq.url, contributors: [], supplements: [],
           metadata: [{ key: 'QQ 匹配歌曲', value: qq.candidate?.title || track.title },
@@ -4489,15 +4534,9 @@
         return true;
       },
       async netease() {
-        const { data, missing } = await readNative();
+        const { rows, source, details } = await readNative();
         if (!current()) return;
-        const available = validNative(data);
-        const rows = available ? parseNativeLyrics(data, true) : [];
-        const pure = available && (data.nolyric === true || /纯音乐[，,、 ]?请欣赏/.test(data.lrc?.lyric || ''));
-        const source = rows.some(row => row.words.length) ? '网易云 YRC' : pure ? '纯音乐' :
-          rows.length ? '网易云 LRC' : available || missing ? '暂无同步歌词' : '歌词获取失败';
-        const details = { url: nativeUrl.href, contributors: available ? extractNativeContributors(data) : [], metadata: [], supplements: [] };
-        if (rows.length && source !== '纯音乐') {
+        if (usable(rows)) {
           accept(rows, source, details);
           return true;
         }
@@ -4511,7 +4550,7 @@
         continue;
       }
       const custom = sources.custom.find(source => source.id === sourceId);
-      if (!custom) continue;
+      if (!custom || (wordsOnly && custom.format === 'lrc')) continue;
       const url = customLyricUrl(custom.url, song);
       if (!url) continue;
       const result = await requestLyrics(url, request, 4000, async response => {
@@ -4530,7 +4569,7 @@
         } else rows = parseNativeLyrics({ [custom.format]: { lyric: result.data } }, custom.format === 'yrc');
       } catch (_) { continue; }
       if (!current()) return;
-      if (!hasLyricText(rows)) continue;
+      if (!usable(rows)) continue;
       accept(rows, '自定义 ' + custom.format.toUpperCase(), {
         url: url.origin, customSourceId: custom.id, customSourceName: custom.name, contributors: [],
         metadata: custom.website ? [{ key: '歌词源网站', value: custom.website }] : [], supplements: [],
@@ -4540,11 +4579,11 @@
     if (current()) accept([], nativeFallback?.source || '歌词获取失败', nativeFallback?.details);
   }
 
-  async function refreshCurrentLyrics() {
+  async function refreshCurrentLyrics(wordsOnly = false) {
     if (manualLyricRefresh?.request || lifetime.signal.aborted) return;
     const song = host.read();
     const { id } = song;
-    const job = manualLyricRefresh = { id };
+    const job = manualLyricRefresh = { id, wordsOnly };
     if (!/^\d+$/.test(id)) {
       job.message = '请先选择一首歌曲';
       refreshSettingsSource();
@@ -4553,22 +4592,38 @@
     const request = job.request = new AbortController();
     const current = () => !request.signal.aborted && host.trackId() === id;
     const sources = lyricSourceSettings;
+    // The plugin settings card can refresh lyrics while the playback page is closed.
+    const unsubscribe = host.onTrackChange(id, () => request.abort());
+    const finish = () => {
+      unsubscribe?.();
+      job.request = undefined;
+      refreshSettingsSource();
+    };
+    request.signal.addEventListener('abort', finish, { once: true });
     refreshSettingsSource();
     try {
       const cache = await openLyricCache(id);
       if (!current()) return;
       const previous = cache?.entry || (lyricTrackId === id ? { source: lyricSource, details: lyricDetails } : undefined);
       if (host.canFetchPublicQQLyrics()) window.AppleNowPlayingQQLyrics?.setNativeFetch?.((url, signal) => host.fetchPublicQQLyrics(url, signal));
-      let updated;
+      let updated, emptySource;
       await fetchLyricSources(song, request, current, (rows, source, details) => {
         if (hasLyricText(rows)) updated = { version: lyricCacheVersion, id, sourceRevision: sources.revision,
           savedAt: Date.now(), source, details, rows };
-      }, { cached: previous, sources, cacheMode: 'reload' });
+        else emptySource = source;
+      }, { cached: previous, sources, cacheMode: 'reload', wordsOnly });
       if (!current()) return;
       if (!updated) {
-        job.message = cache?.entry || (lyricTrackId === id && rawLyrics.length) ? '未获取到新歌词，现有歌词已保留' : '未获取到可用歌词';
+        const retained = cache?.entry || (lyricTrackId === id && rawLyrics.length);
+        if (!wordsOnly && !retained && lyricTrackId === id && lyricSource === '歌词获取失败' &&
+            (emptySource === '纯音乐' || emptySource === '暂无同步歌词')) {
+          publishLyrics([], emptySource, undefined, song.duration);
+        }
+        job.message = wordsOnly ? '未找到逐字歌词' : retained ? '未获取到新歌词' : '未获取到可用歌词';
+        if (retained) job.message += '，现有歌词已保留';
         return;
       }
+      if (lyricPrefetchId === id) lyricPrefetch?.abort();
       if (lyricTrackId === id && lyricRequest) {
         lyricRequest.abort();
         lyricRequest = undefined;
@@ -4576,14 +4631,19 @@
       lyricTrackId = id;
       restartLyrics = false;
       publishLyrics(updated.rows, updated.source, updated.details, song.duration);
-      const saved = cache && await writeLyricCache(cache.fs, cache.directory, cache.file, updated);
-      job.message = saved ? '歌词已刷新' : '歌词已刷新，本次未写入本地缓存';
+      const saved = cache && await writeLyricCache(cache, updated);
+      if (wordsOnly) {
+        job.message = '已找到逐字歌词（' + (updated.details.customSourceName || updated.source) + '）';
+        if (!preferences.karaoke) job.message += '，可在「歌词与字体」开启逐字';
+      } else {
+        job.message = hasWordLyrics(updated.rows) ? '歌词已刷新' : '歌词已刷新，当前为逐行歌词';
+      }
+      if (!saved) job.message += '，本次未写入本地缓存';
     } catch (error) {
-      if (current()) job.message = '刷新歌词失败';
+      if (current()) job.message = wordsOnly ? '查找逐字歌词失败' : '刷新歌词失败';
       console.warn('[AppleNowPlaying] 刷新歌词失败', error);
     } finally {
-      job.request = undefined;
-      refreshSettingsSource();
+      if (job.request) finish();
     }
   }
 
@@ -4597,11 +4657,13 @@
   }
 
   function renderLyrics() {
-    const offset = captureLyricAnchor();
-    const ms = Math.max(0, Math.round(playbackTime(performance.now()) * 1000 + currentOffset()));
-    lyricView.set(lyrics, preferences, (snapshot?.duration || 0) * 1000, ms);
-    restoreLyricAnchor(offset);
-    lyricFocus = lyricView.nodes.keys().next().value ?? -1;
+    if (tab === 'lyrics') {
+      const offset = captureLyricAnchor();
+      const ms = Math.max(0, Math.round(playbackTime(performance.now()) * 1000 + currentOffset()));
+      lyricView.set(lyrics, preferences, (snapshot?.duration || 0) * 1000, ms);
+      restoreLyricAnchor(offset);
+      lyricFocus = lyricView.nodes.keys().next().value ?? -1;
+    } else if (!lyricView.released) lyricView.releaseRows();
     view.status.hidden = copyMode || tab !== 'lyrics' || lyrics.length > 0;
     if (!lyrics.length) setLyricStatus(lyricSource);
     if (copyMode) updateCopyText();
@@ -4678,7 +4740,10 @@
     const rate = clock?.running && !drag && !pendingSeek ? clock.rate : 0;
     lyricView.tick(seconds * 1000 + currentOffset(), time, rate, !smooth);
     const current = lyricView.currentNode;
-    if (current && !view.lyrics.contains(document.activeElement)) setLyricFocus(Number(current.dataset.index));
+    if (current) {
+      const index = Number(current.dataset.index);
+      if ((current !== lyricView.focusNode || index !== lyricFocus) && !view.lyrics.contains(document.activeElement)) setLyricFocus(index);
+    }
     if (browseUntil && preferences.scrollbar) {
       const p = lyricView.player;
       const [min, max] = p.scrollBoundary;
@@ -4718,6 +4783,7 @@
     artist.className = 'apple-now-playing-queue-artist';
     title.textContent = item.name;
     artist.textContent = item.artist;
+    button.title = [item.name, item.artist].filter(Boolean).join(' — ');
     button.append(title, artist);
     wrapper.append(button);
     if (snapshot.can.queueEdit && item.editable) {
@@ -4772,7 +4838,7 @@
     queueView.set(queueRows, row => row.key);
     if (sameQueue) queueView.restore(anchor);
     else if (panelPositions.queue?.id === snapshot.id) queueView.restore(panelPositions.queue.anchor);
-    else queueView.scrollTo(Math.max(0, queueRows.findIndex(row => row.current)), .35, false);
+    else queueView.scrollTo(Math.max(0, queueRows.findIndex(row => row.current)), .35);
   }
 
   function showQueueMenu(id, type, x, y) {
@@ -4815,6 +4881,7 @@
     if (signature === metadataSignature) return;
     metadataSignature = signature;
     text(view.title, snapshot.name || '暂无播放');
+    text(view.statusSong, snapshot.id ? [snapshot.name, artists(data.artists) || snapshot.artist].filter(Boolean).join(' — ') : '');
     view.title.title = snapshot.name;
     view.title.disabled = !snapshot.id || !snapshot.can.navigate;
     const aliases = (Array.isArray(data.aliases) ? data.aliases : []).filter(value => typeof value === 'string' && value !== snapshot.name);
@@ -4943,16 +5010,19 @@
     return Math.floor(value / 60) + ':' + String(value % 60).padStart(2, '0');
   }
 
-  let nextTimelinePaint = 0, lastTimelinePosition = NaN;
+  let nextTimelinePaint = 0, lastTimelinePosition = NaN, lastTimelineDuration;
   function renderTime(seconds, time) {
     syncLyrics(seconds, time);
+    const duration = snapshot?.duration || 0;
     // Progress text and the track are coarse controls. Give every display
     // refresh to the lyrics without invalidating a range control at 160 Hz.
-    if (clock?.running && !drag && !pendingSeek && time < nextTimelinePaint &&
-        Math.abs(lastTimelinePosition - seconds) < .15) return;
+    if (!drag && !pendingSeek && duration === lastTimelineDuration) {
+      if (seconds === lastTimelinePosition && Math.abs(view.seek.valueAsNumber - seconds) < .005) return;
+      if (clock?.running && time < nextTimelinePaint && Math.abs(lastTimelinePosition - seconds) < .15) return;
+    }
     lastTimelinePosition = seconds;
+    lastTimelineDuration = duration;
     nextTimelinePaint = time + 1000 / 30;
-    const duration = snapshot?.duration || 0;
     if ((!drag || drag.cancelled) && Math.abs(view.seek.valueAsNumber - seconds) >= .005) view.seek.value = seconds;
     fillRange(view.seek);
     text(view.elapsed, formatTime(seconds));
@@ -5124,58 +5194,45 @@
     view.coverBox.style.removeProperty('background-image');
   }
 
-  // A cover that neither loads nor errors must not hold the backdrop forever.
   const coverWait = 4000;
 
   function updateCover(id, url) {
-    const key = id + '|' + url;
-    if (key === coverKey) return;
-    coverKey = key;
+    if (coverRequest?.id === id && coverRequest?.url === url) return;
+    cancelCoverRequest();
+    const request = coverRequest = { id, url };
     clearSharedArt();
     page.style.setProperty('--apple-now-playing-cover-image', url ? 'url(' + JSON.stringify(url) + ')' : 'none');
-    const img = document.createElement('img');
-    img.alt = '';
-    img.hidden = true;
     let readyResolve;
     const ready = new Promise(resolve => { readyResolve = resolve; });
-    let loaded = false;
-    let timedOut = false;
-    let settled = false;
-    let timer;
-    // Settle on load, error or timeout so a stuck request still releases the
-    // backdrop swap. On timeout the old cover stays visible.
-    const settle = value => {
-      if (settled) return;
-      settled = true;
-      loaded = value;
-      clearTimeout(timer);
+    const fallback = updateBackdrop(request, ready);
+    const show = img => {
       readyResolve();
-    };
-    const swap = () => {
-      if (coverKey !== key || host.trackId() !== id || view.cover === img) return;
-      if (timedOut) return;
-      if (loaded) {
-        img.hidden = false;
+      if (request !== coverRequest) return;
+      const current = host.read();
+      if (current.id !== id || current.cover !== url) return;
+      clearSharedArt();
+      if (img) {
         view.cover.replaceWith(img);
         view.cover = img;
-        clearSharedArt();
       } else {
-        const blank = document.createElement('img');
-        blank.alt = '';
-        blank.hidden = true;
-        view.cover.replaceWith(blank);
-        view.cover = blank;
+        view.cover.hidden = true;
+        view.cover.removeAttribute('src');
       }
     };
-    img.addEventListener('load', () => settle(true), { once: true });
-    img.addEventListener('error', () => settle(false), { once: true });
-    if (url) {
-      timer = setTimeout(() => { timedOut = true; settle(false); }, coverWait);
-      img.src = url;
-    } else {
-      settle(true);
-    }
-    updateBackdrop(id, url, ready, swap);
+    if (!url) { show(); return; }
+    const img = request.main = document.createElement('img');
+    img.alt = '';
+    img.onload = img.onerror = event => {
+      img.onload = img.onerror = null;
+      request.main = undefined;
+      show(event.type === 'load' ? img : undefined);
+    };
+    request.timer = setTimeout(() => {
+      // Drop the previous cover, but let a late current image replace the placeholder.
+      if (request.main) show();
+      fallback();
+    }, coverWait);
+    img.src = url;
   }
 
   function paintSnapshot(previous, time) {
@@ -5225,13 +5282,15 @@
 
   function refresh(time) {
     const previous = snapshot;
-    snapshot = host.read();
+    const next = host.read();
+    if (!next.ready && previous) return;
+    snapshot = next;
     const trackChanged = !previous || previous.id !== snapshot.id;
     const sessionChanged = previous?.playId && snapshot.playId && previous.playId !== snapshot.playId;
     if (trackChanged || sessionChanged) {
       clearLyricScrollIndicator();
       hidePreview();
-      closePopups();
+      if (!settingsOpen) closePopups();
       if (trackChanged) cancelCoverFlight();
       if (previous?.id !== snapshot.id) {
         detailRequest?.abort();
@@ -5263,7 +5322,7 @@
     paintSnapshot(previous, time);
     syncAudioAnalysis();
     if (!detailRequest && snapshot.songId && (preferences.alias !== 'hidden' || !snapshot.artistItems?.length || !snapshot.albumItem?.name)) loadDetails();
-    if (snapshot.id !== lyricTrackId || restartLyrics) loadLyrics(snapshot.id);
+    syncLyricDemand(!previous);
   }
 
   function tick(time) {
@@ -5462,11 +5521,12 @@
           <span class="anp-config-icon">${icon('lyrics')}</span>
           <div class="anp-config-copy"><strong>当前曲目歌词来源：</strong><output aria-live="polite"></output></div>
           <button type="button" class="anp-config-action" data-refresh-lyrics>刷新本曲歌词</button>
+          <button type="button" class="anp-config-action" data-find-word-lyrics>查找逐字歌词</button>
           <small class="anp-config-result" role="status" hidden></small>
         </section>
         <section class="anp-config-card anp-source-config">
           <strong>歌词来源优先级</strong>
-          <small>从上到下尝试，取到可用歌词后即停止。</small>
+          <small>按顺序选择可用歌词。加载较慢时先显示网易云歌词。查找逐字歌词时跳过逐行版本。</small>
           <ol data-lyric-source-order aria-label="歌词来源优先级"></ol>
         </section>
         <section class="anp-config-card anp-source-config">
@@ -5515,8 +5575,9 @@
       metadataSignature = '';
     });
     lyricSettings = { source: settings.querySelector('output'), button: settings.querySelector('[data-refresh-lyrics]'),
-      result: settings.querySelector('.anp-config-result') };
-    lyricSettings.button.addEventListener('click', refreshCurrentLyrics);
+      find: settings.querySelector('[data-find-word-lyrics]'), result: settings.querySelector('.anp-config-result') };
+    lyricSettings.button.addEventListener('click', () => refreshCurrentLyrics());
+    lyricSettings.find.addEventListener('click', () => refreshCurrentLyrics(true));
     refreshSettingsSource();
     const entry = settings.querySelector('button');
     entry.addEventListener('click', () => open(entry));
