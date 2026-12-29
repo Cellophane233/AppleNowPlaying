@@ -5107,8 +5107,10 @@ window.AppleNowPlayingExtView = class {
         store = null;
         root = currentRoot;
       }
-      // The host DVA helper exposes the same Redux store as the React provider.
-      const hostStore = modules()?.[8]?.exports?.a?.app?._store;
+      // DVA moved from module 8 (3.1.41) to 7 (3.1.46). The React provider
+      // below exposes the same Store and does not depend on either slot.
+      const cache = modules();
+      const hostStore = cache?.[8]?.exports?.a?.app?._store || cache?.[7]?.exports?.a?.app?._store;
       if (typeof hostStore?.getState === 'function') return hostStore;
       if (store || !root) return store;
       const container = Object.keys(root).find(key => key.startsWith('__reactContainer'));
@@ -5165,6 +5167,14 @@ window.AppleNowPlayingExtView = class {
     function playerState(source) {
       const state = optional(source, 'getState');
       if (state?.playing && typeof state.playing === 'object' && !Array.isArray(state.playing)) return state;
+    }
+
+    function canDispatch(source, state) {
+      return !!state && typeof source?.dispatch === 'function';
+    }
+
+    function canAct(source, state) {
+      return canDispatch(source, state) && !!state['async:action'];
     }
 
     function subscribe(source, listener) {
@@ -5231,7 +5241,8 @@ window.AppleNowPlayingExtView = class {
       const usingRestore = restoredPosition !== undefined && !(isPlaying && nativePosition !== undefined);
       const position = clamp(usingRestore ? restoredPosition : nativePosition ?? sample ?? 0, 0, duration);
       const cover = playing.resourceCoverUrl || track.album?.picUrl || track.al?.picUrl || '';
-      const hasDispatch = !!cache?.[8]?.exports?.a?.app && typeof currentStore?.dispatch === 'function';
+      const hasDispatch = canDispatch(currentStore, state);
+      const hasActions = canAct(currentStore, state);
       const canBridge = typeof bridge() === 'function';
       const songId = String(playing.onlineResourceId || track.id || id);
       const isSong = !!playing.curTrack && !/voice/i.test(playing.resourceType || '');
@@ -5274,10 +5285,10 @@ window.AppleNowPlayingExtView = class {
           favorite: !!id && available(favorite), mode: available(modeButton),
           queue: available(control('queue')), cover: available(control('cover')),
           seek: !!id && duration > 0 && (hasDispatch || canBridge), volume: hasDispatch || canBridge,
-          navigate: hasDispatch && !replacementEnabled(), metadataNav: hasDispatch && !!state?.['async:action'],
-          addPlaylist: !!id && isSong && hasDispatch && !!state?.['async:action'] &&
+          navigate: hasDispatch && !replacementEnabled(), metadataNav: hasActions,
+          addPlaylist: !!id && isSong && hasActions &&
             typeof cache?.[31]?.exports?.default?.openModal === 'function' && typeof cache?.[31]?.exports?.default?.closeModel === 'function',
-          queuePlay: hasDispatch && !!state?.['async:action'],
+          queuePlay: hasActions,
           external: typeof cache?.[4]?.exports?.Os?.openExternal === 'function' || canBridge,
           queueEdit: queueEditable, queueNext: queueEditable && ['playOrder', 'playCycle'].includes(playing.playingMode),
           audioAnalysis: audioAvailable,
@@ -5286,9 +5297,8 @@ window.AppleNowPlayingExtView = class {
     }
 
     function send(action, payload) {
-      const helper = modules()?.[8]?.exports?.a;
       const currentStore = findStore();
-      if (!helper?.app || typeof currentStore?.dispatch !== 'function') return false;
+      if (!canDispatch(currentStore, playerState(currentStore))) return false;
       currentStore.dispatch({ type: 'playing/' + action, payload });
       return true;
     }
@@ -5309,11 +5319,10 @@ window.AppleNowPlayingExtView = class {
       return matches.length === 1 ? matches[0] : undefined;
     }
 
-    function dispatchAction(actionId, data, eventType) {
-      const currentStore = findStore();
-      if (!modules()?.[8]?.exports?.a?.app || typeof currentStore?.dispatch !== 'function') return false;
-      currentStore.dispatch({ type: 'async:action/doAction', payload: { actionId, data, eventType } });
-      return true;
+    function dispatchAction(actionId, data, eventType, currentStore = findStore()) {
+      if (!canAct(currentStore, playerState(currentStore))) return false;
+      const result = currentStore.dispatch({ type: 'async:action/doAction', payload: { actionId, data, eventType } });
+      return result !== false;
     }
 
     function invoke(name, operation) {
@@ -5652,14 +5661,18 @@ window.AppleNowPlayingExtView = class {
       },
       playQueue(resourceId, resourceType) {
         return invoke('queuePlay', () => {
-          const state = findStore()?.getState();
-          const matches = (state?.playingList?.curPlayingList || []).filter(item =>
-            String(item.resourceId) === resourceId && String(item.resourceType || 'track') === resourceType);
-          if (matches.length !== 1) return false;
+          const source = findStore();
+          const state = playerState(source);
+          const list = state?.playingList?.curPlayingList;
+          if (!canAct(source, state) || !Array.isArray(list)) return 'unavailable';
+          const matches = list.filter(item => item?.resourceId && String(item.resourceId) === resourceId &&
+            String(item.resourceType || 'track') === resourceType);
+          if (!matches.length) return 'missing';
+          if (matches.length > 1) return 'duplicate';
           return dispatchAction('play', {
             resource: matches[0], resourceType: 'track', from: { scene: 'playingList' },
-          }, 'dbClick');
-        });
+          }, 'dbClick', source) ? 'sent' : 'failed';
+        }) || 'failed';
       },
       volume(value) {
         return invoke('volume', () => {
@@ -8344,6 +8357,7 @@ window.AppleNowPlayingExtView = class {
       case 'detail-artist':
       case 'detail-album':
         if (host.navigate(id, action === 'detail-artist' ? 'artist' : 'album', { id: target.dataset.id })) close(true);
+        else notify('暂时无法打开网易云详情页');
         break;
       case 'add-playlist':
         openNativePlaylist(id);
@@ -8352,10 +8366,14 @@ window.AppleNowPlayingExtView = class {
       case 'copy-alias': copyText(view.alias.textContent); break;
       case 'copy-cover': copyText(snapshot.cover); break;
       case 'save-cover': saveCurrentCover(); break;
-      case 'queue-play':
-        if (!host.playQueue(target.dataset.resourceId, target.dataset.resourceType)) notify('队列已变化，请在网易云管理');
+      case 'queue-play': {
+        // Older CEF can bubble clicks from a span inside a disabled button.
+        const result = target.disabled ? target.dataset.disabledReason :
+          host.playQueue(target.dataset.resourceId, target.dataset.resourceType);
+        if (result !== 'sent') notify(queuePlayMessage(result));
         dirty = true;
         break;
+      }
     }
   }
 
@@ -9352,6 +9370,13 @@ window.AppleNowPlayingExtView = class {
     }
   }
 
+  function queuePlayMessage(reason) {
+    if (reason === 'missing') return '队列中找不到这首歌，请重新选择';
+    if (reason === 'duplicate') return '队列中有重复歌曲，请在网易云管理';
+    if (reason === 'unavailable') return '网易云播放接口暂不可用，请在网易云管理';
+    return '网易云切歌失败，请稍后重试';
+  }
+
   function createQueueRow(item) {
     const wrapper = document.createElement('div');
     if (item.kind === 'heading') {
@@ -9379,6 +9404,10 @@ window.AppleNowPlayingExtView = class {
     title.textContent = item.name;
     artist.textContent = item.artist;
     button.title = [item.name, item.artist].filter(Boolean).join(' — ');
+    if (button.disabled) {
+      button.dataset.disabledReason = !snapshot.can.queuePlay ? 'unavailable' : item.resourceId ? 'duplicate' : 'missing';
+      button.title = queuePlayMessage(button.dataset.disabledReason);
+    }
     button.append(title, artist);
     wrapper.append(button);
     if (snapshot.can.queueEdit && item.editable) {
@@ -9392,7 +9421,7 @@ window.AppleNowPlayingExtView = class {
   function renderQueue() {
     if (!snapshot) return;
     const { queue, id, resourceId, queueSource } = snapshot;
-    const current = (resourceId || id) + '|' + queueSource + '|' + snapshot.mode + '|' + snapshot.can.queueEdit;
+    const current = [resourceId || id, queueSource, snapshot.mode, snapshot.can.queueEdit, snapshot.can.queuePlay].join('|');
     if (queue === queueReference && current === queueCurrent) return;
     const anchor = queueView.capture();
     if (!view.queueMenu.hidden) closePopups(view.queueMenu.contains(document.activeElement));
@@ -9472,7 +9501,8 @@ window.AppleNowPlayingExtView = class {
   function renderMetadata() {
     if (!snapshot) return;
     const data = mergedMetadata();
-    const signature = JSON.stringify([snapshot.id, snapshot.name, snapshot.artist, snapshot.album, snapshot.quality, snapshot.can.navigate, data, preferences.alias]);
+    const signature = JSON.stringify([snapshot.id, snapshot.name, snapshot.artist, snapshot.album, snapshot.quality,
+      snapshot.can.navigate, snapshot.can.metadataNav, data, preferences.alias]);
     if (signature === metadataSignature) return;
     metadataSignature = signature;
     text(view.title, snapshot.name || '暂无播放');
@@ -9833,6 +9863,8 @@ window.AppleNowPlayingExtView = class {
   function paintSnapshot(previous, time) {
     const { playing, loading, liked, mode, can, duration, volume } = snapshot;
     renderMetadata();
+    if (previous && !view.menu.hidden && (previous.can.metadataNav !== can.metadataNav ||
+        previous.can.addPlaylist !== can.addPlaylist || previous.can.navigate !== can.navigate)) showTrackMenu();
     if (!previous || playing !== previous.playing) {
       view.play.innerHTML = icon(playing ? 'pause' : 'play');
       setButtonLabel(view.play, playing ? '暂停' : '播放');
