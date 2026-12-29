@@ -9,6 +9,17 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'playing.js'), 'utf8')
 const script = new vm.Script(source.replace('  plugin.onLoad(() => {', `
   globalThis.api = {
     host, setTakeover(value) { takeover = value; },
+    setDetails(value) { details = value; },
+    needsDetails(song) { preferences.alias = 'hidden'; return needsDetails(song); },
+    rows() { return queueRows; },
+    nextQueueSong,
+    async clickLink(target, toast) {
+      activity = new AbortController();
+      page = { contains: () => true, hidden: false };
+      view = { menu: { contains: () => false, hidden: true }, toast };
+      snapshot = host.read();
+      await handleClick({ target: { closest: selector => selector === 'button' ? target : null } });
+    },
     paint(elements, list) {
       view = elements;
       queueView = list;
@@ -42,15 +53,16 @@ function fixture({ provider = true } = {}) {
   webpackJsonp.push = ([, modules]) => Object.values(modules)[0](null, null, { c: cache });
   const context = {
     window: { webpackJsonp }, AbortController, matchMedia: () => ({ matches: false }),
+    setTimeout() {}, clearTimeout() {},
     localStorage: { getItem() { return null; }, setItem() {} },
     document: { getElementById: () => root, getElementsByTagName: () => [], createElement: element },
     plugin: { onLoad() {}, onConfig() {} },
   };
   script.runInNewContext(context);
-  return { ...context.api, state, actions, store, cache, entry };
+  return { ...context.api, state, actions, store, cache, entry, root, context };
 }
 
-test('React Store can navigate and play a unique random-mode row without module 8', () => {
+test('React Store can navigate and play a unique random-mode row without module 8', async () => {
   const { host, actions, entry, setTakeover } = fixture();
   const { can } = host.read();
   assert.equal(can.navigate, false);
@@ -59,11 +71,11 @@ test('React Store can navigate and play a unique random-mode row without module 
   assert.equal(can.queueNext, false);
   assert.equal(can.addPlaylist, false);
   for (const [kind, id] of [['artist', '2'], ['artist', '3'], ['album', '4']]) {
-    assert.ok(host.navigate('1', kind, { id }));
+    assert.ok(await host.navigate('1', kind, { id }));
     assert.equal(actions.at(-1).payload.data.resource.id, id);
     assert.equal(actions.at(-1).payload.data.resourceType, kind);
   }
-  host.playQueue('42', 'track');
+  assert.equal(await host.playQueue('42', 'track'), 'sent');
   assert.deepEqual(actions.map(a => a.payload.actionId), ['link', 'link', 'link', 'play']);
   assert.equal(actions.at(-1).payload.data.resource, entry);
   setTakeover(false);
@@ -84,7 +96,7 @@ test('delayed actions update visible links and rows without changing the song or
   }
 });
 
-test('the native modal service is required only for the playlist and restored after cancel', () => {
+test('the native modal service is required only for the playlist and restored after cancel', async () => {
   const { host, cache, actions } = fixture();
   const openModal = () => {};
   const service = { openModal, closeModel() {} };
@@ -93,43 +105,197 @@ test('the native modal service is required only for the playlist and restored af
   assert.equal(host.read().can.addPlaylist, true);
   const bridge = host.playlistOverlay(element(), {});
   assert.notEqual(service.openModal, openModal);
-  assert.ok(host.addToPlaylist('1'));
+  assert.ok(await host.addToPlaylist('1'));
   assert.equal(actions[0].payload.actionId, 'favorite');
   bridge.release();
   assert.equal(service.openModal, openModal);
 });
 
 for (const slot of [7, 8]) {
-  test('DVA Store in slot ' + slot + ' works without a React fallback', () => {
+  test('DVA Store in slot ' + slot + ' works without a React fallback', async () => {
     const { host, actions, entry, cache, store, setTakeover } = fixture({ provider: false });
     cache[slot] = { exports: { a: { app: { _store: store } } } };
     assert.equal(host.read().can.queuePlay, true);
-    assert.equal(host.playQueue('42', 'track'), 'sent');
+    assert.equal(await host.playQueue('42', 'track'), 'sent');
     assert.equal(actions[0].payload.data.resource, entry);
     assert.equal(actions[0].payload.eventType, 'dbClick');
     assert.equal(host.read().can.navigate, false);
     setTakeover(false);
-    assert.ok(host.navigate('1', 'song'));
+    assert.ok(await host.navigate('1', 'song'));
     assert.equal(actions.at(-1).type, 'playing/openVinylPage');
   });
 }
 
-test('stale, missing, duplicate and unavailable targets do not dispatch play', () => {
+test('stale, missing, duplicate and unavailable targets do not dispatch play', async () => {
   const { host, actions, entry, state, store } = fixture();
-  assert.equal(host.navigate('99', 'album', { id: 4 }), false);
-  assert.equal(host.playQueue('42', 'localTrack'), 'missing');
+  assert.equal(await host.navigate('99', 'album', { id: 4 }), false);
+  assert.equal(await host.playQueue('42', 'localTrack'), 'missing');
   state.playingList.curPlayingList.push(entry);
-  assert.equal(host.playQueue('42', 'track'), 'duplicate');
+  assert.equal(await host.playQueue('42', 'track'), 'duplicate');
   state.playingList.curPlayingList = [entry];
   delete state['async:action'];
-  assert.equal(host.playQueue('42', 'track'), 'unavailable');
-  assert.equal(host.navigate('1', 'artist', { id: 2 }), false);
+  assert.equal(await host.playQueue('42', 'track'), 'unavailable');
+  assert.equal(await host.navigate('1', 'artist', { id: 2 }), false);
   state['async:action'] = {};
   store.dispatch = null;
-  assert.equal(host.playQueue('42', 'track'), 'unavailable');
+  assert.equal(await host.playQueue('42', 'track'), 'unavailable');
   store.dispatch = () => { throw Error('rejected'); };
-  assert.equal(host.playQueue('42', 'track'), 'failed');
+  assert.equal(await host.playQueue('42', 'track'), 'failed');
   store.dispatch = () => false;
-  assert.equal(host.playQueue('42', 'track'), 'failed');
+  assert.equal(await host.playQueue('42', 'track'), 'failed');
   assert.equal(actions.length, 0);
+});
+
+const moduleWith = store => ({ exports: { a: { app: { _store: store } } } });
+
+function render(f) {
+  const view = Object.fromEntries(['title', 'sub', 'statusSong', 'alias', 'quality', 'queueMenu', 'queueSource'].map(k => [k, element()]));
+  const list = { capture() {}, restore() {}, scrollTo() {}, set() {} };
+  f.paint(view, list);
+  return view;
+}
+
+test('invalid or incomplete candidates never hide a working DVA or React Store', async () => {
+  for (const broken of [{}, { getState() { throw Error('uninitialized'); } }, { getState: () => ({}) },
+    { getState: () => ({ playing: {} }), dispatch() {} }]) {
+    const f = fixture({ provider: false });
+    f.cache[8] = moduleWith(broken);
+    f.cache[7] = moduleWith(f.store);
+    assert.equal(await f.host.playQueue('42', 'track'), 'sent');
+    assert.equal(f.actions.length, 1);
+  }
+  const f = fixture();
+  f.cache[8] = moduleWith({ getState: () => ({ playing: {} }) });
+  f.cache[7] = moduleWith({});
+  assert.equal(f.host.read().can.metadataNav, true);
+  f.root.__reactContainerTest.memoizedProps.store.getState = () => ({});
+  assert.equal(f.host.read().can.metadataNav, false);
+  f.root.__reactContainerTest.child = { memoizedProps: { store: fixture().store } };
+  assert.equal(f.host.read().can.metadataNav, true);
+});
+
+test('queue highlight and next placement use the same typed current resource', async () => {
+  const f = fixture();
+  const { state, entry, actions, host } = f;
+  state.playing.playingMode = 'playOrder';
+  state.playing.curPlaying = { resourceId: 42, resourceType: 'localTrack' };
+  state.playingList.curPlayingList = [entry, { ...entry, resourceId: 77 },
+    { ...entry, resourceType: 'localTrack' }, { ...entry, resourceId: 88 }, { ...entry, resourceId: 99 }];
+  render(f);
+  assert.equal(f.rows().findIndex(row => row.current), 2);
+  assert.equal(f.host.read().songId, '');
+  state.playing.onlineResourceId = 123;
+  assert.equal(f.host.read().songId, '123');
+  assert.equal(await host.mutateQueue('next', '99', 'track'), true);
+  assert.equal(actions[0].payload.options.offset, 3);
+  assert.equal(await host.mutateQueue('next', '88', 'track'), false);
+  state.playing.curPlaying.resourceType = 'track';
+  render(f);
+  assert.equal(f.rows().findIndex(row => row.current), 0);
+  delete state.playing.curPlaying.resourceType;
+  render(f);
+  assert.equal(f.rows().some(row => row.current), false);
+  assert.equal(await host.mutateQueue('next', '99', 'track'), false);
+  state.playing.curPlaying.resourceId = 77;
+  render(f);
+  assert.equal(f.rows().findIndex(row => row.current), 1);
+  assert.equal(actions.length, 1);
+});
+
+test('lyrics prefetch follows the typed entry in display order and skips ambiguous IDs', () => {
+  const f = fixture();
+  f.state.playing.playingMode = 'playOrder';
+  f.state.playing.curPlaying = { resourceId: 42, resourceType: 'downloadTrack' };
+  f.state.playingList.curPlayingList = [
+    { resourceId: 54, displayOrder: 3 },
+    { resourceId: 42, resourceType: 'downloadTrack', displayOrder: 2 },
+    { resourceId: 42, resourceType: 'track', displayOrder: 0 },
+    { resourceId: 55, displayOrder: 1 },
+  ];
+  assert.equal(f.nextQueueSong(f.host.read()).id, '54');
+  delete f.state.playing.curPlaying.resourceType;
+  assert.equal(f.nextQueueSong(f.host.read()), undefined);
+});
+
+test('sorting stays available while removal waits for async:action', async () => {
+  const { state, host, entry, actions } = fixture();
+  state.playingList.curPlayingList.push({ ...entry, resourceId: 77 });
+  delete state['async:action'];
+  assert.equal(host.read().can.queueEdit, true);
+  assert.equal(host.read().can.queueRemove, false);
+  assert.equal(await host.mutateQueue('remove', '42', 'track'), false);
+  assert.equal(await host.mutateQueue('down', '42', 'track'), true);
+  state['async:action'] = {};
+  assert.equal(host.read().can.queueRemove, true);
+  assert.equal(await host.mutateQueue('remove', '42', 'track'), true);
+  assert.equal(actions[0].type, 'playingList/sortPlayingList');
+  assert.equal(actions[1].payload.actionId, 'removeFromPlayingList');
+});
+
+test('rejected and false async actions report failure through the UI and queue', async () => {
+  const f = fixture();
+  const { host, store, state, entry } = f;
+  state.playingList.curPlayingList.push({ ...entry, resourceId: 77 });
+  for (const dispatch of [async () => false, async () => { throw Error('effect rejected'); }]) {
+    store.dispatch = dispatch;
+    assert.equal(await host.playQueue('42', 'track'), 'failed');
+    assert.equal(await host.addToPlaylist('1'), false);
+    assert.equal(await host.mutateQueue('remove', '42', 'track'), false);
+    assert.equal(await host.mutateQueue('down', '42', 'track'), false);
+    const toast = element();
+    await f.clickLink({ dataset: { action: 'detail-artist', id: '2', trackId: '1' } }, toast);
+    assert.equal(toast.hidden, false);
+    assert.match(toast.textContent, /暂时无法打开/);
+  }
+  store.dispatch = async () => undefined;
+  assert.equal(await host.playQueue('42', 'track'), 'sent');
+});
+
+test('failed seek and volume commands fall back once, with no replay of stale requests', async () => {
+  const { host, store, state, context } = fixture();
+  const calls = [];
+  store.dispatch = () => false;
+  assert.equal(await host.seek('1', 10), false);
+  assert.equal(await host.volume(.5), false);
+  context.channel = { call(name, cb, args) { calls.push([name, args.at(-1)]); } };
+  for (const dispatch of [() => false, () => { throw Error('dispatch'); }, async () => false, async () => { throw Error('rejected'); }]) {
+    store.dispatch = dispatch;
+    calls.length = 0;
+    assert.equal(await host.seek('1', 10), true);
+    assert.equal(await host.volume(.5), true);
+    assert.deepEqual(calls, [['audioplayer.seek', 10], ['audioplayer.setVolume', .5]]);
+  }
+  calls.length = 0;
+  store.dispatch = async () => true;
+  assert.equal(await host.volume(.5), true);
+  assert.equal(await host.seek('1', 30), true);
+  store.dispatch = async () => false;
+  const oldSeek = host.seek('1', 10);
+  state.playing.playId = '1_new';
+  assert.equal(await oldSeek, false);
+  assert.equal(await host.volume(.4, () => false), false);
+  assert.equal(await host.seek('1', 15, () => false), false);
+  assert.deepEqual(calls, []);
+});
+
+test('missing IDs are filled only from matching song details and unambiguous credits', () => {
+  const f = fixture();
+  const { curTrack } = f.state.playing;
+  assert.equal(f.needsDetails(f.host.read()), false);
+  curTrack.artists = ['a', { name: 'b', id: 3 }];
+  curTrack.album = { name: 'album', id: '0' };
+  assert.equal(f.needsDetails(f.host.read()), true);
+  const links = () => render(f).sub.children.filter(n => n.dataset).map(n => n.dataset.id);
+  const data = { id: '1', ar: [{ name: 'b', id: 99 }, { name: 'a', id: 2 }], al: { name: 'album', id: 4 } };
+  f.setDetails({ ...data, id: '7' });
+  assert.deepEqual(links(), ['3']);
+  f.setDetails(data);
+  assert.deepEqual(links(), ['2', '3', '4']);
+  assert.equal(curTrack.artists[0], 'a');
+  assert.equal(curTrack.album.id, '0');
+  f.setDetails({ ...data, ar: [...data.ar, { name: 'a', id: 8 }], al: { name: 'other', id: 4 } });
+  assert.deepEqual(links(), ['3']);
+  f.setDetails(data);
+  curTrack.artists.push({ name: 'a' });
+  assert.deepEqual(links(), ['3', '4']);
 });
