@@ -106,6 +106,14 @@ test('refreshing track details keeps the focused artist and respects focus outsi
   assert.equal(menu.children[1].dataset.id, '5');
   assert.ok(menu.contains(document.activeElement));
   assert.equal(document.activeElement.dataset.id, '3');
+  f.setDetails({ id: '1', artists: [{ name: 'new', id: '3' }] });
+  open();
+  assert.equal(menu.children.filter(button => button.dataset.id === '3').length, 1);
+  assert.equal(document.activeElement.textContent, '歌手：b');
+  // The host itself can already supply two labels for the same ID.
+  f.state.playing.curTrack.artists[0].id = 3;
+  open();
+  assert.equal(document.activeElement.textContent, '歌手：b');
   const outside = document.createElement();
   outside.focus();
   open();
@@ -228,6 +236,71 @@ test('invalid or incomplete candidates never hide a working DVA or React Store',
   assert.equal(f.host.read().can.metadataNav, true);
 });
 
+test('replacing the React provider moves subscriptions and commands off the old Store', async () => {
+  const f = fixture(), next = fixture();
+  const events = [];
+  f.store.subscribe = () => { events.push('old'); return () => events.push('off-old'); };
+  next.store.subscribe = () => { events.push('new'); return () => events.push('off-new'); };
+  const stop = f.host.watch(() => {});
+  assert.equal(f.host.read().id, '1');
+  next.state.playing.curTrack.id = 97;
+  next.state.playing.curPlaying.resourceId = 97;
+  next.entry.resourceId = 65;
+  f.root.__reactContainerTest.memoizedProps.store = next.store;
+  assert.equal(await f.host.addToPlaylist('1'), false);
+  assert.equal(f.host.read().id, '97');
+  assert.equal(await f.host.playQueue('65', 'track'), 'sent');
+  assert.equal(f.actions.length, 0);
+  assert.equal(next.actions.length, 1);
+  // A React root may still point at the previous fiber after a commit.
+  f.root.__reactContainerTest.stateNode = { current: { child: { memoizedProps: { store: f.store } } } };
+  assert.equal(f.host.trackId(), '1');
+  stop();
+  assert.deepEqual(events, ['old', 'off-old', 'new', 'off-new']);
+});
+
+test('an initialized but empty Store cannot mask the current song and queue', async () => {
+  for (const slot of [7, 8, 'react']) {
+    const f = fixture({ provider: slot === 'react' });
+    const empty = { playing: {}, 'async:action': {}, playingList: { curPlayingList: [] } };
+    f.cache[slot === 8 ? 7 : 8] = moduleWith({ getState: () => empty, dispatch() {} });
+    if (slot !== 'react') f.cache[slot] = moduleWith(f.store);
+    assert.equal(f.host.read().id, '1');
+    assert.equal(await f.host.playQueue('42', 'track'), 'sent');
+    assert.equal(f.actions.length, 1);
+  }
+  const f = fixture({ provider: false });
+  f.cache[8] = moduleWith({ getState: () => ({ playing: {}, 'async:action': {} }), dispatch() {} });
+  assert.equal(f.host.ready(), true);
+  f.cache[8] = moduleWith({ getState: () => ({ ...f.state, playingList: { curPlayingList: [] } }), dispatch() {} });
+  f.cache[7] = moduleWith(f.store);
+  assert.equal(await f.host.playQueue('42', 'track'), 'sent');
+  assert.equal(f.actions.length, 1);
+});
+
+test('queue rows, play and edits agree on zero, duplicated and opaque IDs', async () => {
+  const f = fixture();
+  f.state.playingList.curPlayingList = [0, '0', 42, '42', 'file-a'].map(resourceId => ({ resourceId, resourceType: 'track' }));
+  render(f);
+  for (const row of f.rows().slice(0, 4)) {
+    assert.equal(row.playable, false);
+    assert.equal(row.editable, false);
+  }
+  for (const id of [0, '0', '', null]) {
+    assert.equal(await f.host.playQueue(id, 'track'), 'missing');
+    assert.equal(await f.host.mutateQueue('remove', id, 'track'), false);
+  }
+  assert.equal(await f.host.playQueue('42', 'track'), 'duplicate');
+  assert.equal(await f.host.mutateQueue('remove', '42', 'track'), false);
+  assert.equal(f.actions.length, 0);
+  assert.equal(await f.host.playQueue('file-a', 'track'), 'sent');
+  assert.equal(await f.host.mutateQueue('remove', 'file-a', 'track'), true);
+  f.state.playingList.curPlayingList = [{ resourceId: '0' }];
+  render(f);
+  assert.equal(f.rows()[0].playable, false);
+  assert.equal(f.rows()[0].editable, false);
+});
+
 test('queue highlight and next placement use the same typed current resource', async () => {
   const f = fixture();
   const { state, entry, actions, host } = f;
@@ -269,6 +342,25 @@ test('lyrics prefetch follows the typed entry in display order and skips ambiguo
   assert.equal(f.nextQueueSong(f.host.read()).id, '54');
   delete f.state.playing.curPlaying.resourceType;
   assert.equal(f.nextQueueSong(f.host.read()), undefined);
+});
+
+test('lyrics prefetch skips invalid IDs and never uses a local resource ID as an online ID', () => {
+  const f = fixture();
+  f.state.playing.playingMode = 'playOrder';
+  const local = { resourceId: 100, resourceType: 'localTrack', track: { id: '0' }, localTrack: { origin: { id: 456 } } };
+  f.state.playingList.curPlayingList = [{ resourceId: 1 }, local];
+  for (const id of ['0', 0, -1, '-1', 'bad', undefined]) {
+    local.trackId = id;
+    assert.equal(f.nextQueueSong(f.host.read()).id, '456');
+  }
+  local.localTrack.origin.id = -1;
+  assert.equal(f.nextQueueSong(f.host.read()), undefined);
+  local.trackId = 123;
+  assert.equal(f.nextQueueSong(f.host.read()).id, '123');
+  local.onlineResourceId = '789';
+  assert.equal(f.nextQueueSong(f.host.read()).id, '789');
+  f.state.playingList.curPlayingList[1] = { id: 22, trackId: '0', resourceType: 'track' };
+  assert.equal(f.nextQueueSong(f.host.read()).id, '22');
 });
 
 test('sorting stays available while removal waits for async:action', async () => {

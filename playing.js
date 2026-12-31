@@ -479,6 +479,25 @@
     playAi: ['心动模式', 'heart'], playFm: ['私人漫游', 'repeat'],
   };
 
+  function firstOnlineId(...values) {
+    for (const value of values) {
+      if (typeof value !== 'string' && typeof value !== 'number') continue;
+      if (/^[1-9]\d*$/.test(value)) return String(value);
+    }
+    return '';
+  }
+
+  // Host queue IDs can also be opaque local file identifiers.
+  function queueResourceId(value) {
+    if (typeof value !== 'string' && !Number.isFinite(value)) return '';
+    const id = String(value).trim();
+    return id === '0' ? '' : id;
+  }
+
+  function queueKey(entry) {
+    return queueResourceId(entry.resourceId) + '|' + (entry.resourceType || 'track');
+  }
+
   function queueInDisplayOrder(queue) {
     return queue.map((item, index) => ({ item, index })).filter(({ item }) => item)
       .sort((a, b) => (number(a.item.displayOrder) ?? a.index) - (number(b.item.displayOrder) ?? b.index));
@@ -489,7 +508,7 @@
   function currentQueueIndex(list, song) {
     let found = -1;
     for (const [index, entry] of list.entries()) {
-      const idMatches = song.resourceId ? String(entry.resourceId) === song.resourceId :
+      const idMatches = song.resourceId ? queueResourceId(entry.resourceId) === song.resourceId :
         song.id && String(entry.trackId || entry.track?.id || entry.localTrack?.id) === song.id;
       if (!idMatches || (song.resourceType && String(entry.resourceType || 'track') !== song.resourceType)) continue;
       if (found !== -1) return -1;
@@ -499,7 +518,7 @@
   }
 
   function makeHost() {
-    let runtime, root, store, watchedStore, storeOff;
+    let runtime, watchedStore, storeOff;
     let progressStream, progressOff, latestProgress, progressReceipt = 0;
     let changeListener, progressListener;
     let seekSequence = 0;
@@ -526,38 +545,48 @@
     }
 
     function findStore() {
-      const currentRoot = document.getElementById('root');
-      if (root !== currentRoot) {
-        store = null;
-        root = currentRoot;
-      }
-      // DVA moved from module 8 (3.1.41) to 7 (3.1.46). The React provider
-      // below exposes the same Store and does not depend on either slot.
-      const cache = modules();
-      let fallback;
+      // Prefer a current song over an empty Store that already exposes actions.
+      // Among otherwise equal candidates prefer actions, dispatch and a populated queue.
+      let best, bestRank = -1;
       function consider(candidate) {
         const state = playerState(candidate);
         if (!state) return false;
-        if (canAct(candidate, state)) return true;
-        if (!fallback || typeof candidate.dispatch === 'function') fallback = candidate;
+        const hasTrack = !!queueResourceId(getId(state.playing));
+        const list = state.playingList?.curPlayingList;
+        const hasQueue = Array.isArray(list) && list.length > 0;
+        const hasActions = canAct(candidate, state);
+        if (hasTrack && hasActions && hasQueue) return true;
+        const rank = (hasTrack ? 8 : 0) + (hasActions ? 4 : 0) +
+          (canDispatch(candidate, state) ? 2 : 0) + (hasQueue ? 1 : 0);
+        if (rank > bestRank) {
+          best = candidate;
+          bestRank = rank;
+        }
         return false;
       }
+
+      // DVA moved from module 8 (3.1.41) to 7 (3.1.46).
+      const cache = modules();
       for (const slot of [8, 7]) {
         const candidate = cache?.[slot]?.exports?.a?.app?._store;
         if (candidate && consider(candidate)) return candidate;
       }
-      if (store && consider(store)) return store;
-      if (!root) return fallback;
+
+      // A new provider may reuse the DOM root. Follow the committed fiber
+      // on each fallback so commands go to the currently mounted Store.
+      const root = document.getElementById('root');
+      if (!root) return best;
       const container = Object.keys(root).find(key => key.startsWith('__reactContainer'));
-      const fibers = [root._reactRootContainer?._internalRoot?.current || root[container]];
+      const fiberRoot = root[container];
+      const fibers = [root._reactRootContainer?._internalRoot?.current || fiberRoot?.stateNode?.current || fiberRoot];
       for (let index = 0; index < fibers.length && index < 120; index++) {
         const fiber = fibers[index];
         if (!fiber) continue;
         const candidate = fiber.memoizedProps?.store || fiber.memoizedState?.element?.props?.store;
-        if (candidate && candidate !== store && consider(candidate)) return store = candidate;
+        if (candidate && consider(candidate)) return candidate;
         fibers.push(fiber.child, fiber.sibling);
       }
-      return fallback;
+      return best;
     }
 
     const footers = document.getElementsByTagName('footer');
@@ -683,9 +712,9 @@
       const currentEntry = playing.curPlaying || {};
       const resourceType = String(currentEntry.resourceType || playing.resourceType || '');
       // Local library IDs are not necessarily valid online song IDs.
-      const onlineId = String(playing.onlineResourceId || '');
-      const fallbackId = resourceType === 'localTrack' ? currentEntry.localTrack?.origin?.id : track.id || id;
-      const songId = /^[1-9]\d*$/.test(onlineId) ? onlineId : String(fallbackId || '');
+      const songId = resourceType === 'localTrack' ?
+        firstOnlineId(playing.onlineResourceId, currentEntry.localTrack?.origin?.id) :
+        firstOnlineId(playing.onlineResourceId, track.id, id);
       const isSong = !!playing.curTrack && !/voice/i.test(playing.resourceType || '');
       const queueEditable = isSong && hasDispatch && !!state?.playingList && !['playFm', 'playAi'].includes(playing.playingMode);
       const player = cache?.[4]?.exports?.AudioPlayer;
@@ -698,7 +727,7 @@
         id, playId, duration, position, ready: !!state,
         audioReceipt: !usingRestore && audioProgress && audioProgress === latestProgress ? progressReceipt : 0,
         hasAudioStream: !!playId && !!progressOff && !usingRestore,
-        songId: isSong && /^[1-9]\d*$/.test(songId) ? songId : '',
+        songId: isSong ? songId : '',
         track, artistItems: playing.resourceArtists || track.artists || track.ar || [],
         albumItem: track.album || track.al || {},
         aliases: track.alias || [], translatedNames: track.transNames || track.tns || [],
@@ -706,7 +735,7 @@
         queueSource: currentEntry.text || currentEntry.fromInfo?.sourceData?.name || '',
         queueSourceHref: currentEntry.href || '',
         confirmedPosition: restoredPosition !== undefined || nativePosition !== undefined,
-        resourceId: String(currentEntry.resourceId || ''),
+        resourceId: queueResourceId(currentEntry.resourceId),
         resourceType,
         name: id ? playing.resourceName || track.name || '' : '',
         artist: id ? artists(playing.resourceArtists || track.artists || track.ar) || playing.resourceRadioName || '' : '',
@@ -761,11 +790,18 @@
     }
 
     function queueRevision() {
-      return orderedQueue().map(entry => entry.resourceId + '|' + (entry.resourceType || 'track')).join('\n');
+      return orderedQueue().map(queueKey).join('\n');
+    }
+
+    function queueMatches(list, id, type) {
+      const resourceId = queueResourceId(id);
+      if (!resourceId) return [];
+      const key = resourceId + '|' + type;
+      return list.filter(entry => entry && queueKey(entry) === key);
     }
 
     function queueMatch(list, id, type) {
-      const matches = list.filter(entry => String(entry.resourceId) === id && String(entry.resourceType || 'track') === type);
+      const matches = queueMatches(list, id, type);
       return matches.length === 1 ? matches[0] : undefined;
     }
 
@@ -1118,8 +1154,7 @@
           const state = playerState(source);
           const list = state?.playingList?.curPlayingList;
           if (!canAct(source, state) || !Array.isArray(list)) return 'unavailable';
-          const matches = list.filter(item => item?.resourceId && String(item.resourceId) === resourceId &&
-            String(item.resourceType || 'track') === resourceType);
+          const matches = queueMatches(list, resourceId, resourceType);
           if (!matches.length) return 'missing';
           if (matches.length > 1) return 'duplicate';
           return dispatchAction('play', {
@@ -4477,9 +4512,10 @@
     const entry = ordered[currentIndex + 1]?.item;
     if (!entry) return;
     const track = entry.track?.name ? entry.track : entry.localTrack?.origin || entry.localTrack || entry;
-    const id = String(entry.trackId || entry.track?.id || entry.localTrack?.origin?.id ||
-      (entry.resourceType === 'localTrack' ? '' : entry.resourceId || track.id) || '');
-    if (!/^\d+$/.test(id) || id === current.id) return;
+    const local = entry.resourceType === 'localTrack';
+    const id = firstOnlineId(entry.onlineResourceId, entry.trackId, entry.track?.id, entry.localTrack?.origin?.id,
+      local ? undefined : entry.resourceId, local ? undefined : track.id);
+    if (!id || id === current.id) return;
     const duration = number(track.duration ?? entry.duration ?? 0);
     return {
       id, name: track.name || '', artist: artists(track.artists || track.ar),
@@ -4895,7 +4931,7 @@
     const ordered = queueInDisplayOrder(queue);
     const identities = new Map();
     for (const { item } of ordered) {
-      const key = item.resourceId + '|' + (item.resourceType || 'track');
+      const key = queueKey(item);
       identities.set(key, (identities.get(key) || 0) + 1);
     }
     const currentIndex = currentQueueIndex(ordered.map(({ item }) => item), snapshot);
@@ -4908,12 +4944,14 @@
         queueRows.push({ kind: 'heading', key: 'source-' + index, label: source });
         previousSource = source;
       }
-      const identity = String(item.resourceId || '') + '|' + (item.resourceType || 'track');
+      const identity = queueKey(item);
+      const resourceId = queueResourceId(item.resourceId);
+      const resourceType = String(item.resourceType || 'track');
+      const playable = !!resourceId && identities.get(identity) === 1;
       queueRows.push({
-        kind: 'track', key: identities.get(identity) === 1 ? identity : identity + '|' + index,
-        resourceId: String(item.resourceId || ''), resourceType: String(item.resourceType || 'track'),
-        playable: !!item.resourceId && identities.get(identity) === 1,
-        editable: !!item.resourceId && identities.get(identity) === 1 && ['track', 'localTrack', 'downloadTrack'].includes(item.resourceType || 'track'),
+        kind: 'track', key: playable ? identity : identity + '|' + index,
+        resourceId, resourceType, playable,
+        editable: playable && ['track', 'localTrack', 'downloadTrack'].includes(resourceType),
         name: track.name || '未知歌曲', artist: artists(track.artists || track.ar),
         queueIndex, current: queueIndex === currentIndex,
       });
@@ -4946,7 +4984,7 @@
     view.queueMenu.querySelector('button:not(:disabled)')?.focus();
   }
 
-  const hasLinkId = item => /^[1-9]\d*$/.test(String(item?.id || ''));
+  const hasLinkId = item => !!firstOnlineId(item?.id);
   const artistName = item => typeof item === 'string' ? item.trim() : item?.name?.trim?.();
 
   function needsDetails(song) {
@@ -4966,7 +5004,10 @@
       if (!name || listed.filter(other => artistName(other) === name).length !== 1) return item;
       const matches = provided.filter(other => artistName(other) === name);
       if (matches.length !== 1 || !hasLinkId(matches[0])) return item;
-      return { ...(typeof item === 'string' ? { name: item } : item), id: matches[0].id };
+      const id = matches[0].id;
+      if (listed.some(other => String(other.id) === String(id)) ||
+          provided.some(other => other !== matches[0] && String(other.id) === String(id))) return item;
+      return { ...(typeof item === 'string' ? { name: item } : item), id };
     });
     const extraAlbum = supplement.album || supplement.al || {};
     let album = snapshot?.albumItem?.name ? snapshot.albumItem : extraAlbum;
@@ -5049,7 +5090,7 @@
 
   function showTrackMenu() {
     const opening = view.menu.hidden;
-    const focused = view.menu.contains(document.activeElement) ? document.activeElement.dataset : null;
+    const focused = view.menu.contains(document.activeElement) ? document.activeElement : null;
     if (opening) closePopups();
     view.menu.replaceChildren();
     const data = mergedMetadata();
@@ -5076,9 +5117,10 @@
       view.menu.querySelector('button:not(:disabled)')?.focus();
     } else if (focused) {
       // Details can insert several artists before the focused item.
-      const match = [...view.menu.children].find(button => !button.disabled &&
-        button.dataset.action === focused.action && button.dataset.id === focused.id &&
-        button.dataset.trackId === focused.trackId);
+      const { action, id, trackId } = focused.dataset;
+      const matches = [...view.menu.children].filter(button => !button.disabled &&
+        button.dataset.action === action && button.dataset.id === id && button.dataset.trackId === trackId);
+      const match = matches.length === 1 ? matches[0] : matches.find(button => button.textContent === focused.textContent);
       (match || popupFocus).focus();
     }
     setControlsHidden(false);
