@@ -13,6 +13,12 @@ const script = new vm.Script(source.replace('  plugin.onLoad(() => {', `
     needsDetails(song) { preferences.alias = 'hidden'; return needsDetails(song); },
     rows() { return queueRows; },
     nextQueueSong,
+    openMenu(elements, trigger) {
+      page = { isConnected: true, querySelector: () => trigger };
+      view = elements;
+      snapshot = host.read();
+      showTrackMenu();
+    },
     async clickLink(target, toast) {
       activity = new AbortController();
       page = { contains: () => true, hidden: false };
@@ -61,6 +67,54 @@ function fixture({ provider = true } = {}) {
   script.runInNewContext(context);
   return { ...context.api, state, actions, store, cache, entry, root, context };
 }
+
+test('local tracks fall back to their origin only when the online ID is invalid', () => {
+  const { state, host } = fixture();
+  const origin = { id: 456 };
+  state.playing.curPlaying = { resourceType: 'localTrack', localTrack: { origin } };
+  for (const id of ['0', -1, '-1', 0, undefined, 'bad']) {
+    state.playing.onlineResourceId = id;
+    assert.equal(host.read().songId, '456');
+  }
+  state.playing.onlineResourceId = '123';
+  assert.equal(host.read().songId, '123');
+  state.playing.onlineResourceId = '0';
+  origin.id = -1;
+  assert.equal(host.read().songId, '');
+});
+
+test('refreshing track details keeps the focused artist and respects focus outside the menu', () => {
+  const f = fixture();
+  const { document } = f.context;
+  Object.assign(f.context, { innerWidth: 800, innerHeight: 600 });
+  document.createElement = () => ({ ...element(), focus() { document.activeElement = this; } });
+  const trigger = document.createElement();
+  trigger.getBoundingClientRect = () => ({ right: 300, bottom: 40 });
+  const menu = {
+    ...element(), style: {}, getBoundingClientRect: () => ({ width: 220, height: 180 }),
+    contains(node) { return this.children.includes(node); },
+    querySelector() { return this.children.find(button => !button.disabled); },
+  };
+  const view = { menu, rowMenu: element(), sourcePanel: element(), queueMenu: element(), alias: element() };
+  const open = () => f.openMenu(view, trigger);
+  f.state.playing.curTrack.artists.unshift({ name: 'new' });
+  open();
+  assert.equal(document.activeElement.dataset.id, '2');
+  menu.children.find(button => button.dataset.id === '3').focus();
+  f.setDetails({ id: '1', artists: [{ name: 'new', id: 5 }] });
+  open();
+  assert.equal(menu.children[1].dataset.id, '5');
+  assert.ok(menu.contains(document.activeElement));
+  assert.equal(document.activeElement.dataset.id, '3');
+  const outside = document.createElement();
+  outside.focus();
+  open();
+  assert.equal(document.activeElement, outside);
+  menu.children.find(button => button.dataset.id === '3').focus();
+  delete f.state['async:action'];
+  open();
+  assert.equal(document.activeElement, trigger);
+});
 
 test('React Store can navigate and play a unique random-mode row without module 8', async () => {
   const { host, actions, entry, setTakeover } = fixture();

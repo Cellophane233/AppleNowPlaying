@@ -683,8 +683,9 @@
       const currentEntry = playing.curPlaying || {};
       const resourceType = String(currentEntry.resourceType || playing.resourceType || '');
       // Local library IDs are not necessarily valid online song IDs.
-      const songId = String(playing.onlineResourceId || (resourceType === 'localTrack' ?
-        currentEntry.localTrack?.origin?.id : track.id || id) || '');
+      const onlineId = String(playing.onlineResourceId || '');
+      const fallbackId = resourceType === 'localTrack' ? currentEntry.localTrack?.origin?.id : track.id || id;
+      const songId = /^[1-9]\d*$/.test(onlineId) ? onlineId : String(fallbackId || '');
       const isSong = !!playing.curTrack && !/voice/i.test(playing.resourceType || '');
       const queueEditable = isSong && hasDispatch && !!state?.playingList && !['playFm', 'playAi'].includes(playing.playingMode);
       const player = cache?.[4]?.exports?.AudioPlayer;
@@ -5047,7 +5048,9 @@
   }
 
   function showTrackMenu() {
-    closePopups();
+    const opening = view.menu.hidden;
+    const focused = view.menu.contains(document.activeElement) ? document.activeElement.dataset : null;
+    if (opening) closePopups();
     view.menu.replaceChildren();
     const data = mergedMetadata();
     const id = snapshot?.id || '';
@@ -5069,7 +5072,15 @@
     const rect = popupFocus.getBoundingClientRect();
     popupAt(view.menu, rect.right - 220, rect.bottom + 8);
     popupFocus.setAttribute('aria-expanded', 'true');
-    view.menu.querySelector('button:not(:disabled)')?.focus();
+    if (opening) {
+      view.menu.querySelector('button:not(:disabled)')?.focus();
+    } else if (focused) {
+      // Details can insert several artists before the focused item.
+      const match = [...view.menu.children].find(button => !button.disabled &&
+        button.dataset.action === focused.action && button.dataset.id === focused.id &&
+        button.dataset.trackId === focused.trackId);
+      (match || popupFocus).focus();
+    }
     setControlsHidden(false);
   }
 
